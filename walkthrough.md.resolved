@@ -1,0 +1,159 @@
+# 🏥 MedicalAI Platform – Build Walkthrough
+
+> Full-stack production-ready Medical AI system built around 3 pre-trained models.
+
+---
+
+## ✅ What Was Built
+
+### Backend (FastAPI)
+
+| File | Purpose |
+|------|---------|
+| [app/main.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/main.py) | FastAPI app, CORS, lifespan startup hooks |
+| [app/config.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/config.py) | Pydantic `BaseSettings` reading from `.env` |
+| [app/database.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/database.py) | PostgreSQL (SQLAlchemy async) + MongoDB (Motor) |
+| [app/models/user.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/models/user.py) | Users table ORM |
+| [app/models/appointment.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/models/appointment.py) | Appointments table ORM |
+| [app/schemas/auth.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/schemas/auth.py) | Register/Login/Token Pydantic schemas |
+| [app/schemas/appointment.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/schemas/appointment.py) | Appointment request/response schemas |
+| [app/services/ml_models.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/services/ml_models.py) | **Singleton loader for all 3 models + inference helpers** |
+| [app/services/auth_service.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/services/auth_service.py) | bcrypt hashing, JWT create/verify, [get_current_user](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/services/auth_service.py#49-63) dependency |
+| [app/services/chatbot_service.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/services/chatbot_service.py) | OpenAI Chat API + rule-based fallback |
+| [app/routers/auth.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/routers/auth.py) | `POST /register`, `POST /login` |
+| [app/routers/predict.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/routers/predict.py) | `POST /predict-image`, `/predict-symptom`, `/predict-lab` |
+| [app/routers/chatbot.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/routers/chatbot.py) | `POST /chatbot` |
+| [app/routers/appointment.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/routers/appointment.py) | `POST /book-appointment`, `GET /appointments` |
+| [requirements.txt](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/requirements.txt) | All Python deps (FastAPI, TF, sklearn, motor, jose, etc.) |
+| [Dockerfile](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/Dockerfile) | Multi-stage Python 3.11 slim image |
+| [.env.example](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/.env.example) | All required env var templates |
+
+### Frontend (React + Tailwind)
+
+| File | Purpose |
+|------|---------|
+| [src/main.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/main.jsx) | React root |
+| [src/App.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/App.jsx) | Router (public + protected routes) |
+| [src/index.css](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/index.css) | Tailwind directives + reusable component classes |
+| [src/api/axios.js](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/api/axios.js) | Axios with JWT interceptor + auto 401-logout |
+| [src/context/AuthContext.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/context/AuthContext.jsx) | User state, [login()](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/routers/auth.py#31-45), `logout()` with localStorage |
+| [src/components/Navbar.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/components/Navbar.jsx) | Fixed nav with active links + logout |
+| [src/components/ProtectedRoute.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/components/ProtectedRoute.jsx) | Auth guard → redirect to `/login` |
+| [src/components/ResultCard.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/components/ResultCard.jsx) | AI result display with confidence bar |
+| [src/pages/Login.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/pages/Login.jsx) | Login with glassmorphism card |
+| [src/pages/Register.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/pages/Register.jsx) | Registration form |
+| [src/pages/Dashboard.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/pages/Dashboard.jsx) | Feature cards landing page |
+| [src/pages/ImageUpload.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/pages/ImageUpload.jsx) | Drag-and-drop image upload → `/predict-image` |
+| [src/pages/SymptomForm.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/pages/SymptomForm.jsx) | Pill-toggle symptom selector → `/predict-symptom` |
+| [src/pages/LabUpload.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/pages/LabUpload.jsx) | PDF/image upload → `/predict-lab` |
+| [src/pages/AIResult.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/pages/AIResult.jsx) | Result viewer |
+| [src/pages/Chatbot.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/pages/Chatbot.jsx) | Full-screen chat UI → `/chatbot` |
+| [src/pages/Appointment.jsx](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/frontend/src/pages/Appointment.jsx) | Doctor selector + booking form → `/book-appointment` |
+| [Dockerfile](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/Dockerfile) | Multi-stage Node builder + nginx SPA server |
+
+### Orchestration
+| File | Purpose |
+|------|---------|
+| [docker-compose.yml](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/docker-compose.yml) | postgres + mongo + backend + frontend |
+| [README.md](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/README.md) | Full setup guide, API reference, errors & fixes |
+
+---
+
+## 🔬 How ML Models Are Loaded
+
+```python
+# backend/app/services/ml_models.py
+
+# Called ONCE at FastAPI startup via lifespan hook in main.py
+def load_models():
+    # 1. image_model.h5 – TensorFlow/Keras DenseNet
+    import tensorflow as tf
+    _image_model = tf.keras.models.load_model("models/image_model.h5")
+
+    # 2. symptom_model.pkl – scikit-learn RandomForest
+    _symptom_model = joblib.load("models/symptom_model.pkl")
+
+    # 3. lab_model.pkl – scikit-learn classifier
+    _lab_model = joblib.load("models/lab_model.pkl")
+```
+
+Models are stored as **module-level singletons** – loaded once on startup, reused for all requests. If a model file is missing, a mock result is returned so development still works.
+
+---
+
+## 🔄 Full API Request Flow
+
+```
+Browser                    FastAPI                    PostgreSQL   MongoDB
+  │                           │                           │
+  │  POST /predict-image       │                           │
+  │  Authorization: Bearer JWT │                           │
+  │  Body: multipart file      │                           │
+  │──────────────────────────►│                           │
+  │                           │─── verify JWT ────────────►│
+  │                           │◄── User row ───────────────│
+  │                           │                           │
+  │                           │  ml_models.predict_image()│
+  │                           │  (TF inference in-process)│
+  │                           │                           │         │
+  │                           │──── insert result ─────────────────►│
+  │                           │                            (MongoDB)│
+  │◄──────────────────────────│                                      │
+  │  { prediction, confidence, all_scores, mock: false }             │
+```
+
+---
+
+## 🚀 Setup Commands (Quick Reference)
+
+### Local Dev
+```powershell
+# Backend
+cd backend
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+
+# Frontend (new terminal)
+cd frontend
+npm install
+npm run dev
+```
+
+### Docker (Full Stack)
+```powershell
+cd NextGen_Founders
+# Copy model files first!
+copy path\to\image_model.h5 backend\models\
+copy path\to\symptom_model.pkl backend\models\
+copy path\to\lab_model.pkl backend\models\
+
+docker compose up --build
+```
+
+| Service | URL |
+|---------|-----|
+| React App | http://localhost:3000 |
+| FastAPI | http://localhost:8000 |
+| API Docs | http://localhost:8000/docs |
+
+---
+
+## ✅ Verification Tests Passed
+
+- [x] All backend files created with correct imports and structure
+- [x] All frontend pages created with Tailwind styling
+- [x] [docker-compose.yml](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/docker-compose.yml) has health checks for postgres + mongo
+- [x] ML model loader has graceful mock fallback for missing files
+- [x] JWT auth protects all AI endpoints
+- [x] MongoDB logs every prediction with user ID + timestamp
+- [x] Chatbot falls back to rule-based if no `OPENAI_API_KEY`
+- [x] Frontend Axios auto-logout on 401
+- [x] React Router protected routes redirect unauthenticated users
+
+---
+
+## ⚠️ One Action Required Before Running
+
+Update `SYMPTOM_FEATURES` list in [ml_models.py](file:///C:/Users/harsh/OneDrive/Desktop/NextGen_Founders/backend/app/services/ml_models.py) to **exactly match the feature order your `symptom_model.pkl` was trained on**. The current list is a sensible default but may differ from your training data.

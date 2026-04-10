@@ -1,0 +1,94 @@
+version: "3.9"
+
+services:
+  # ── PostgreSQL ──────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: medai_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: medai_user
+      POSTGRES_PASSWORD: medai_pass
+      POSTGRES_DB: medai_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U medai_user -d medai_db" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── MongoDB ─────────────────────────────────────────────────────────────────
+  mongo:
+    image: mongo:7-jammy
+    container_name: medai_mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: [ "CMD", "mongosh", "--eval", "db.adminCommand('ping')" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── FastAPI Backend ─────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: medai_backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://medai_user:medai_pass@postgres:5432/medai_db
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: medai_results
+      SECRET_KEY: supersecretkey_change_this_in_production_32chars
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: "60"
+      IMAGE_MODEL_PATH: models/image_model.h5
+      SYMPTOM_MODEL_PATH: models/symptom_model.pkl
+      LAB_MODEL_PATH: models/lab_model.pkl
+      BRAIN_TUMOR_MODEL_PATH: app/models/best_densenet_brain_tumor.keras
+      ECG_MODEL_PATH: app/models/best_ecg_model.keras
+      # Keras v3 directory format: config.json + metadata.json + model.weights.h5
+      TB_MODEL_PATH: /app/app/models/tb_densenet121_final.keras
+      GEMINI_API_KEY: AIzaSyDt1LVaxFeNlZ-hXTR6dSEao24BLLBDHhc
+      ALLOWED_ORIGINS: "http://localhost:5173,http://localhost:3000,http://localhost:80"
+    volumes:
+      - ./backend:/app
+      # Mount your trained model files into the container
+      - ./models:/app/models:ro
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+
+  # ── React Frontend ──────────────────────────────────────────────────────────
+  frontend:
+    image: node:20-alpine
+    container_name: medai_frontend
+    working_dir: /app
+    restart: unless-stopped
+    ports:
+      - "5173:5173" # Vite dev server
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules # keep node_modules inside container
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+    environment:
+      - VITE_API_URL=/api
+      - VITE_PROXY_TARGET=http://backend:8000
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  mongo_data:
