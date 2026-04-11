@@ -4,7 +4,7 @@ import api from '../api/axios'
 import toast from 'react-hot-toast'
 import ResultCard from '../components/ResultCard'
 import { 
-    FlaskConical, Upload, X, Loader2, FileText, 
+    FlaskConical, Upload, Loader2, FileText, 
     MessageSquareText, ChevronDown, Sparkles, GitCompare 
 } from 'lucide-react'
 
@@ -26,10 +26,18 @@ function formatBiomarkerValue(key, val) {
     return val != null ? String(val) : '—'
 }
 
+function hasHindiText(value) {
+    if (!value) return false
+    return /[\u0900-\u097F]/.test(String(value))
+}
+
 export default function LabUpload() {
     const navigate = useNavigate(); // Hook for navigation
     const [file, setFile] = useState(null)
     const [result, setResult] = useState(null)
+    const [hindiResult, setHindiResult] = useState(null)
+    const [showHindi, setShowHindi] = useState(false)
+    const [translatingHindi, setTranslatingHindi] = useState(false)
     const [loading, setLoading] = useState(false)
     const [dragging, setDragging] = useState(false)
     
@@ -47,6 +55,8 @@ export default function LabUpload() {
         if (!f) return
         setFile(f)
         setResult(null)
+        setHindiResult(null)
+        setShowHindi(false)
     }
 
     const handleDrop = (e) => {
@@ -58,6 +68,8 @@ export default function LabUpload() {
     const handleSubmit = async () => {
         if (!file) return toast.error('Please select a file first')
         setLoading(true)
+        setHindiResult(null)
+        setShowHindi(false)
         try {
             const formData = new FormData()
             formData.append('file', file)
@@ -75,6 +87,81 @@ export default function LabUpload() {
             setLoading(false)
         }
     }
+
+    const translateTextToHindi = async (text) => {
+        if (!text || !String(text).trim()) return text
+        try {
+            const { data } = await api.post('/translate', {
+                q: String(text),
+                source: 'en',
+                target: 'hi',
+            })
+            return data?.translatedText || text
+        } catch {
+            return text
+        }
+    }
+
+    const handleHindiToggle = async () => {
+        if (!result) return
+
+        if (showHindi) {
+            setShowHindi(false)
+            return
+        }
+
+        if (hindiResult) {
+            setShowHindi(true)
+            return
+        }
+
+        setTranslatingHindi(true)
+        try {
+            const translatedExplanation = await translateTextToHindi(result?.explanation)
+            const translatedBiomarkersAnalysis = await translateTextToHindi(result?.biomarkers_analysis)
+
+            const translatedConditions = await Promise.all(
+                (Array.isArray(result?.results) ? result.results : []).map(async (item) => ({
+                    ...item,
+                    condition: await translateTextToHindi(item?.condition),
+                    reason: await translateTextToHindi(item?.reason),
+                    solution: await translateTextToHindi(item?.solution),
+                }))
+            )
+
+            setHindiResult({
+                ...result,
+                explanation: translatedExplanation,
+                biomarkers_analysis: translatedBiomarkersAnalysis,
+                results: translatedConditions,
+            })
+            setShowHindi(true)
+
+            const hasHindi =
+                hasHindiText(translatedExplanation) ||
+                hasHindiText(translatedBiomarkersAnalysis) ||
+                translatedConditions.some((item) =>
+                    hasHindiText(item?.condition) || hasHindiText(item?.reason) || hasHindiText(item?.solution)
+                )
+
+            if (hasHindi) {
+                toast.success('Hindi translation ready')
+            } else {
+                toast('Hindi translation service unavailable, showing original text')
+            }
+        } catch {
+            toast.error('Unable to translate analysis right now')
+        } finally {
+            setTranslatingHindi(false)
+        }
+    }
+
+    const extractedValues = result?.extracted_values && typeof result.extracted_values === 'object'
+        ? Object.entries(result.extracted_values)
+        : []
+
+    const activeResult = showHindi && hindiResult ? hindiResult : result
+    const conditionResults = Array.isArray(activeResult?.results) ? activeResult.results : []
 
     return (
         <div className="pt-28 min-h-screen bg-[var(--background-primary)] text-[var(--text-main)] transition-colors duration-500 px-6 pb-12">
@@ -233,15 +320,75 @@ export default function LabUpload() {
                         {result && (
                             <div className="animate-in slide-in-from-bottom-10 duration-700">
                                 <div className="flex justify-end mb-4">
-                                    <button 
-                                        onClick={() => {setResult(null); setFile(null)}}
-                                        className="text-[10px] font-black uppercase tracking-widest bg-[var(--background-secondary)] border border-[var(--border)] px-4 py-2 rounded-full hover:bg-red-500/10 hover:text-red-500 transition-all"
-                                    >
-                                        Analyze Another Report
-                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={handleHindiToggle}
+                                            disabled={translatingHindi}
+                                            className="text-[10px] font-black uppercase tracking-widest bg-[var(--background-secondary)] border border-[var(--border)] px-4 py-2 rounded-full hover:bg-[var(--text-accent)]/10 hover:text-[var(--text-accent)] transition-all disabled:opacity-60"
+                                        >
+                                            {translatingHindi ? 'Translating...' : showHindi ? 'Show English' : 'Show Hindi'}
+                                        </button>
+                                        <button 
+                                            onClick={() => {setResult(null); setHindiResult(null); setShowHindi(false); setFile(null)}}
+                                            className="text-[10px] font-black uppercase tracking-widest bg-[var(--background-secondary)] border border-[var(--border)] px-4 py-2 rounded-full hover:bg-red-500/10 hover:text-red-500 transition-all"
+                                        >
+                                            Analyze Another Report
+                                        </button>
+                                    </div>
                                 </div>
-                                <ResultCard result={result} type="lab" />
-                                {/* ... extracted values code remains same ... */}
+                                <ResultCard result={activeResult} type="lab" />
+
+                                {activeResult?.biomarkers_analysis && (
+                                    <div className="mt-4 bg-[var(--background-secondary)] p-5 rounded-2xl border border-[var(--border)]">
+                                        <h4 className="text-sm font-black uppercase tracking-wider mb-2 opacity-80">Biomarker Summary</h4>
+                                        <p className="text-sm text-[var(--text-muted)] leading-relaxed whitespace-pre-wrap">
+                                            {activeResult.biomarkers_analysis}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {conditionResults.length > 0 && (
+                                    <div className="mt-4 bg-[var(--background-secondary)] p-5 rounded-2xl border border-[var(--border)]">
+                                        <h4 className="text-sm font-black uppercase tracking-wider mb-3 opacity-80">Detailed Condition Analysis</h4>
+                                        <div className="space-y-3">
+                                            {conditionResults.map((item, idx) => (
+                                                <div key={`${item.condition || 'condition'}-${idx}`} className="bg-[var(--background-primary)] border border-[var(--border)] rounded-xl p-4">
+                                                    <p className="text-sm font-black text-[var(--text-main)] mb-1">
+                                                        {item.condition || `Condition ${idx + 1}`}
+                                                    </p>
+                                                    {item.reason && (
+                                                        <p className="text-sm text-[var(--text-muted)] mb-1">
+                                                            <span className="font-bold text-[var(--text-main)]">Reason:</span> {item.reason}
+                                                        </p>
+                                                    )}
+                                                    {item.solution && (
+                                                        <p className="text-sm text-[var(--text-muted)]">
+                                                            <span className="font-bold text-[var(--text-main)]">Suggested Action:</span> {item.solution}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {extractedValues.length > 0 && (
+                                    <div className="mt-4 bg-[var(--background-secondary)] p-5 rounded-2xl border border-[var(--border)]">
+                                        <h4 className="text-sm font-black uppercase tracking-wider mb-3 opacity-80">Extracted Biomarkers</h4>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            {extractedValues.map(([key, val]) => (
+                                                <div key={key} className="bg-[var(--background-primary)] border border-[var(--border)] rounded-xl p-3">
+                                                    <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                                                        {formatBiomarkerLabel(key)}
+                                                    </p>
+                                                    <p className="text-base font-black text-[var(--text-main)]">
+                                                        {formatBiomarkerValue(key, val)}
+                                                    </p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>
