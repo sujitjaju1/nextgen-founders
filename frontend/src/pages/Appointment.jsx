@@ -334,4 +334,4 @@ const lightMapStyles = [
     { "featureType": "road", "elementType": "geometry", "stylers": [{ "color": "#112D27" }] },
     { "featureType": "water", "elementType": "geometry", "stylers": [{ "color": "#05110E" }] }
 ];
-const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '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'
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''
