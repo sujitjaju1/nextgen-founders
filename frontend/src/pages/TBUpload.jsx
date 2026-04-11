@@ -2,7 +2,7 @@ import { useState, useRef } from 'react'
 import api from '../api/axios'
 import toast from 'react-hot-toast'
 import ResultCard from '../components/ResultCard'
-import { Stethoscope } from 'lucide-react'
+import { Stethoscope, Upload, X, Loader2 } from 'lucide-react'
 
 export default function TBUpload() {
     const [file, setFile] = useState(null)
@@ -16,7 +16,6 @@ export default function TBUpload() {
         if (!f) return
         setFile(f)
         setResult(null)
-
         const reader = new FileReader()
         reader.onload = (e) => setPreview(e.target.result)
         reader.readAsDataURL(f)
@@ -30,36 +29,17 @@ export default function TBUpload() {
 
     const handleSubmit = async () => {
         if (!file) return toast.error('Please select an image first')
-
         setLoading(true)
         setResult(null)
-
         try {
             const formData = new FormData()
             formData.append('file', file)
-
-            const { data } = await api.post('/predict-tb', formData)
-
-            console.log("RAW API:", data)
-
-            // 🔥 FINAL CLEAN FORMAT
-            const formatted_result = {
-                prediction: data.prediction || "Unknown",
-                confidence: data.confidence || 0,
-                all_scores: data.all_scores || {},
-                image: data.result_image_base64 || null
-            }
-
-            console.log("FORMATTED:", formatted_result)
-
-            setResult(formatted_result)
-
+            const { data } = await api.post('/predict-tb', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            })
+            setResult(data)
             toast.success('TB analysis complete!')
-
         } catch (err) {
-            console.log("ERROR:", err)
-            console.log("ERROR RESPONSE:", err.response?.data)
-
             toast.error(err.response?.data?.detail || 'Prediction failed')
         } finally {
             setLoading(false)
@@ -67,69 +47,124 @@ export default function TBUpload() {
     }
 
     return (
-        <div className="pt-28 min-h-screen bg-[var(--background-primary)] text-[var(--text-main)] px-6 pb-12">
+        <div className="pt-28 min-h-screen bg-[var(--background-primary)] text-[var(--text-main)] transition-colors duration-500 px-6 pb-12">
             <div className="max-w-6xl mx-auto">
-
-                <h1 className="text-3xl font-black mb-6 flex items-center gap-3">
-                    <Stethoscope className="w-8 h-8 text-[var(--text-accent)]" />
-                    TB Detection
-                </h1>
+                <div className="mb-12">
+                    <h1 className="text-3xl md:text-4xl font-black mb-4 flex items-center gap-3 tracking-tight">
+                        <Stethoscope className="w-8 h-8 text-[var(--text-accent)]" />
+                        TB <span className="text-[var(--text-accent)] italic">Detection</span>
+                    </h1>
+                    <p className="text-[var(--text-muted)] text-lg font-medium max-w-2xl">
+                        Upload a chest X-ray for TB classification and Grad-CAM localization (heatmap overlay).
+                    </p>
+                </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div className="flex flex-col gap-4">
+                        <div
+                            onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+                            onDragLeave={() => setDragging(false)}
+                            onDrop={handleDrop}
+                            onClick={() => inputRef.current?.click()}
+                            className={`
+                                relative border-2 border-dashed rounded-[2rem] p-8
+                                flex flex-col items-center justify-center cursor-pointer
+                                transition-all duration-500 min-h-[350px]
+                                bg-[var(--background-secondary)]
+                                ${dragging
+                                    ? 'border-[var(--text-accent)] bg-[var(--text-accent)]/5 scale-[1.02]'
+                                    : 'border-[var(--border)] hover:border-[var(--text-accent)]/50'}
+                            `}
+                        >
+                            <input
+                                ref={inputRef}
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => handleFile(e.target.files?.[0])}
+                            />
 
-                    {/* Upload Box */}
-                    <div
-                        onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
-                        onDragLeave={() => setDragging(false)}
-                        onDrop={handleDrop}
-                        onClick={() => inputRef.current?.click()}
-                        className={`border-2 border-dashed p-8 rounded-2xl cursor-pointer text-center
-                        ${dragging ? 'border-blue-500' : 'border-gray-400'}`}
-                    >
-                        <input
-                            ref={inputRef}
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => handleFile(e.target.files?.[0])}
-                        />
+                            {preview ? (
+                                <div className="relative w-full h-full flex items-center justify-center">
+                                    <img
+                                        src={preview}
+                                        alt="preview"
+                                        className="max-h-64 object-contain rounded-2xl shadow-lg border border-[var(--border)]"
+                                    />
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); setFile(null); setPreview(null); setResult(null) }}
+                                        className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-2 hover:bg-red-600 transition-colors shadow-xl"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="text-center">
+                                    <div className="w-20 h-20 bg-[var(--text-accent)]/10 rounded-3xl flex items-center justify-center mx-auto mb-6">
+                                        <Upload className="w-10 h-10 text-[var(--text-accent)]" />
+                                    </div>
+                                    <p className="text-[var(--text-main)] font-bold text-xl mb-2">Drop image here</p>
+                                    <p className="text-[var(--text-muted)] font-medium">or click to browse files</p>
+                                    <p className="text-[var(--text-muted)] text-xs mt-4 opacity-60 uppercase tracking-widest font-bold">
+                                        Supported: JPEG, PNG (Max 10MB)
+                                    </p>
+                                </div>
+                            )}
+                        </div>
 
-                        {preview ? (
-                            <img src={preview} className="max-h-64 mx-auto rounded-xl" />
-                        ) : (
-                            <p>Click or drag image</p>
-                        )}
-                    </div>
-
-                    {/* Result */}
-                    <div>
                         {file && (
                             <button
                                 onClick={handleSubmit}
                                 disabled={loading}
-                                className="w-full py-3 bg-blue-600 text-white rounded-xl"
+                                className={`
+                                    w-full py-4 rounded-2xl font-black uppercase tracking-widest transition-all duration-300
+                                    flex items-center justify-center gap-3 shadow-lg
+                                    ${loading
+                                        ? 'bg-[var(--border)] text-[var(--text-muted)] cursor-not-allowed'
+                                        : 'bg-[var(--text-accent)] text-white hover:opacity-90 hover:-translate-y-1 active:scale-95'}
+                                `}
                             >
-                                {loading ? 'Analysing...' : 'Analyse TB'}
-                            </button>
-                        )}
-
-                        {result && (
-                            <div className="mt-6 space-y-4">
-
-                                {/* 🔥 HEATMAP IMAGE */}
-                                {result.image && (
-                                    <img
-                                        src={`data:image/png;base64,${result.image}`}
-                                        className="rounded-xl shadow-lg"
-                                    />
+                                {loading ? (
+                                    <><Loader2 className="w-5 h-5 animate-spin" /> Analysing...</>
+                                ) : (
+                                    <>Analyse TB <Stethoscope className="w-5 h-5" /></>
                                 )}
-
-                                {/* RESULT CARD */}
-                                <ResultCard result={result} type="tb" />
-                            </div>
+                            </button>
                         )}
                     </div>
 
+                    <div className="space-y-6">
+                        {result ? (
+                            <div className="animate-in fade-in slide-in-from-right-4 duration-700">
+                                <ResultCard result={result} type="tb" />
+
+                                {result.result_image_base64 && (
+                                    <div className="mt-6 p-6 rounded-[2rem] bg-[var(--background-secondary)] border border-[var(--border)] shadow-xl">
+                                        <div className="flex items-center justify-between mb-4">
+                                            <p className="text-[var(--text-accent)] text-xs font-black uppercase tracking-widest">
+                                                AI localization (Grad-CAM)
+                                            </p>
+                                            <div className="px-3 py-1 bg-blue-500/10 text-blue-500 rounded-full text-[10px] font-bold">
+                                                HEATMAP ENABLED
+                                            </div>
+                                        </div>
+                                        <img
+                                            src={`data:image/png;base64,${result.result_image_base64}`}
+                                            alt="TB Grad-CAM overlay"
+                                            className="w-full rounded-2xl border border-[var(--border)] shadow-inner"
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="h-full min-h-[400px] rounded-[2rem] border border-[var(--border)] bg-[var(--background-secondary)]/50 flex flex-col items-center justify-center text-center p-8">
+                                <div className="w-16 h-16 border-4 border-[var(--border)] border-t-[var(--text-accent)] rounded-full mb-6 opacity-20" />
+                                <p className="text-[var(--text-muted)] font-medium max-w-[250px]">
+                                    Awaiting upload to generate diagnostic report.
+                                </p>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>
