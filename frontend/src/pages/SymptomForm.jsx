@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom' // Ensure react-router-dom is installed
 import api from '../api/axios'
 import toast from 'react-hot-toast'
 import ResultCard from '../components/ResultCard'
-import { ClipboardList, Loader2, RotateCcw, Activity } from 'lucide-react'
+import { ClipboardList, Loader2, RotateCcw, Activity, CalendarDays } from 'lucide-react'
 
 const ALL_SYMPTOMS = [
     'fever', 'cough', 'fatigue', 'shortness_of_breath', 'headache',
@@ -13,9 +14,14 @@ const ALL_SYMPTOMS = [
 
 const formatLabel = (s) => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 
+const hasHindiText = (value) => /[\u0900-\u097F]/.test(String(value || ''))
+
 export default function SymptomForm() {
     const [selected, setSelected] = useState([])
     const [result, setResult] = useState(null)
+    const [hindiResult, setHindiResult] = useState(null)
+    const [showHindi, setShowHindi] = useState(false)
+    const [translatingHindi, setTranslatingHindi] = useState(false)
     const [loading, setLoading] = useState(false)
 
     const toggle = (sym) =>
@@ -24,6 +30,8 @@ export default function SymptomForm() {
     const handleSubmit = async () => {
         if (selected.length === 0) return toast.error('Select at least one symptom')
         setLoading(true)
+        setHindiResult(null)
+        setShowHindi(false)
         try {
             const { data } = await api.post('/predict-symptom', { symptoms: selected })
             setResult(data)
@@ -35,19 +43,115 @@ export default function SymptomForm() {
         }
     }
 
+    const translateTextToHindi = async (text) => {
+        if (!text || !String(text).trim()) return text
+        try {
+            const { data } = await api.post('/translate', {
+                q: String(text),
+                source: 'en',
+                target: 'hi',
+            })
+            return data?.translatedText || text
+        } catch {
+            return text
+        }
+    }
+
+    const handleHindiToggle = async () => {
+        if (!result) return
+
+        if (showHindi) {
+            setShowHindi(false)
+            return
+        }
+
+        if (hindiResult) {
+            setShowHindi(true)
+            return
+        }
+
+        setTranslatingHindi(true)
+        try {
+            const translatedPrediction = await translateTextToHindi(result?.prediction)
+            const translatedExplanation = await translateTextToHindi(result?.explanation)
+
+            const translatedMatchedSymptoms = await Promise.all(
+                (Array.isArray(result?.matched_symptoms) ? result.matched_symptoms : []).map((item) => translateTextToHindi(item))
+            )
+
+            const translatedAllScoresEntries = await Promise.all(
+                Object.entries(result?.all_scores || {}).map(async ([label, score]) => [await translateTextToHindi(label), score])
+            )
+
+            const translatedTopPredictions = await Promise.all(
+                (Array.isArray(result?.top_predictions) ? result.top_predictions : []).map(async (item) => ({
+                    ...item,
+                    disease: await translateTextToHindi(item?.disease),
+                }))
+            )
+
+            const translatedResult = {
+                ...result,
+                prediction: translatedPrediction,
+                explanation: translatedExplanation,
+                matched_symptoms: translatedMatchedSymptoms,
+                all_scores: Object.fromEntries(translatedAllScoresEntries),
+                top_predictions: translatedTopPredictions,
+            }
+
+            setHindiResult(translatedResult)
+            setShowHindi(true)
+
+            const hasHindi =
+                hasHindiText(translatedPrediction) ||
+                hasHindiText(translatedExplanation) ||
+                translatedMatchedSymptoms.some(hasHindiText) ||
+                translatedAllScoresEntries.some(([label]) => hasHindiText(label)) ||
+                translatedTopPredictions.some((item) => hasHindiText(item?.disease))
+
+            if (hasHindi) {
+                toast.success('Hindi translation ready')
+            } else {
+                toast('Hindi translation service unavailable, showing original text')
+            }
+        } catch {
+            toast.error('Unable to translate analysis right now')
+        } finally {
+            setTranslatingHindi(false)
+        }
+    }
+
+    const activeResult = showHindi && hindiResult ? hindiResult : result
+
     return (
         <div className="pt-28 min-h-screen bg-[var(--background-primary)] text-[var(--text-main)] transition-colors duration-500 px-6 pb-12">
             <div className="max-w-6xl mx-auto">
                 
-                {/* Header */}
-                <div className="mb-10">
-                    <h1 className="text-3xl font-black flex items-center gap-3 mb-2">
-                        <ClipboardList className="w-8 h-8 text-[var(--text-accent)]" /> 
-                        Symptom Analyser
-                    </h1>
-                    <p className="text-[var(--text-muted)] font-medium">
-                        Select all symptoms you are currently experiencing for an AI-predicted diagnosis.
-                    </p>
+                {/* Header Section Updated */}
+                <div className="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div>
+                        <h1 className="text-3xl font-black flex items-center gap-3 mb-2">
+                            <ClipboardList className="w-8 h-8 text-[var(--text-accent)]" /> 
+                            Symptom Analyser
+                        </h1>
+                        <p className="text-[var(--text-muted)] font-medium max-w-xl">
+                            Select all symptoms you are currently experiencing for an AI-predicted diagnosis.
+                        </p>
+                    </div>
+
+                    {/* Book Appointment Button */}
+                    <Link 
+                        to="/appointment"
+                        className="group flex items-center gap-3 px-6 py-4 bg-[var(--background-secondary)] border border-[var(--border)] text-[var(--text-main)] rounded-2xl font-bold text-sm hover:border-[var(--text-accent)] transition-all active:scale-95 shadow-sm w-fit"
+                    >
+                        <div className="p-2 bg-[var(--text-accent)]/10 rounded-lg group-hover:bg-[var(--text-accent)] transition-colors">
+                            <CalendarDays className="w-5 h-5 text-[var(--text-accent)] group-hover:text-white" />
+                        </div>
+                        <div className="flex flex-col items-start leading-tight">
+                            <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Need a doctor?</span>
+                            <span>Book Appointment</span>
+                        </div>
+                    </Link>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
@@ -100,9 +204,24 @@ export default function SymptomForm() {
 
                     {/* RIGHT: Prediction Result */}
                     <div className="h-full">
-                        {result ? (
+                        {activeResult ? (
                             <div className="animate-in slide-in-from-right-4 duration-500">
-                                <ResultCard result={result} type="symptom" />
+                                <div className="flex justify-end mb-4 gap-2">
+                                    <button
+                                        onClick={handleHindiToggle}
+                                        disabled={translatingHindi}
+                                        className="text-[10px] font-black uppercase tracking-widest bg-[var(--background-secondary)] border border-[var(--border)] px-4 py-2 rounded-full hover:bg-[var(--text-accent)]/10 hover:text-[var(--text-accent)] transition-all disabled:opacity-60"
+                                    >
+                                        {translatingHindi ? 'Translating...' : showHindi ? 'Show English' : 'Show Hindi'}
+                                    </button>
+                                    <button
+                                        onClick={() => { setResult(null); setHindiResult(null); setShowHindi(false); setSelected([]) }}
+                                        className="text-[10px] font-black uppercase tracking-widest bg-[var(--background-secondary)] border border-[var(--border)] px-4 py-2 rounded-full hover:bg-red-500/10 hover:text-red-500 transition-all"
+                                    >
+                                        Reset
+                                    </button>
+                                </div>
+                                <ResultCard result={activeResult} type="symptom" />
                             </div>
                         ) : (
                             <div className="

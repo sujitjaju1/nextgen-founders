@@ -30,11 +30,14 @@ function Layout() {
     const location = useLocation()
     const { isAuthenticated } = useAuth()
 
+    // --- CART LOGIC START ---
+    // LocalStorage se data load karna
     const [cart, setCart] = useState(() => {
         const savedCart = localStorage.getItem("arogya_cart");
         return savedCart ? JSON.parse(savedCart) : [];
     });
 
+    // Cart change hote hi LocalStorage update karna
     useEffect(() => {
         localStorage.setItem("arogya_cart", JSON.stringify(cart));
     }, [cart]);
