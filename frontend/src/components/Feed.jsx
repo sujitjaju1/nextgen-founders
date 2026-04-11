@@ -10,6 +10,7 @@ import {
 export default function Feed() {
   const [news, setNews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [lang, setLang] = useState("en"); // 🔥 language toggle
 
   const [is_dark, set_is_dark] = useState(() => {
     return localStorage.getItem("theme") === "dark" || 
@@ -17,6 +18,25 @@ export default function Feed() {
   });
 
   const colors = is_dark ? styles.themes.dark : styles.themes.light;
+
+  // 🔥 Translation Function
+  const translateText = async (text) => {
+    if (!text) return "";
+
+    try {
+      const { data } = await api.post("/translate", {
+        q: text,
+        source: "en",
+        target: "hi",
+        format: "text"
+      });
+
+      return data.translatedText || text;
+    } catch (err) {
+      console.error("Translation Error:", err);
+      return text; // fallback
+    }
+  };
 
   useEffect(() => {
     const fetchNews = async () => {
@@ -30,7 +50,22 @@ export default function Feed() {
         const data = await response.json();
 
         if (data.articles) {
-          setNews(data.articles.slice(0, 10));
+
+          // 🔥 Translate all articles
+          const translatedArticles = await Promise.all(
+            data.articles.slice(0, 10).map(async (article) => {
+              const title_hi = await translateText(article.title);
+              const desc_hi = await translateText(article.description);
+
+              return {
+                ...article,
+                title_hi,
+                desc_hi
+              };
+            })
+          );
+
+          setNews(translatedArticles);
         }
 
       } catch (error) {
@@ -53,6 +88,7 @@ export default function Feed() {
 
       <div className="max-w-7xl mx-auto flex flex-col gap-12">
         
+        {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 px-2">
           <div>
             <h1 className="text-5xl font-black flex items-center gap-4 tracking-tighter" style={{ color: colors.text.main }}>
@@ -63,8 +99,30 @@ export default function Feed() {
               Global healthcare breakthroughs delivered to your feed.
             </p>
           </div>
+
+          {/* 🔥 Language Toggle */}
+          <div className="flex gap-3">
+            <button
+              onClick={() => setLang("en")}
+              className={`px-5 py-2 rounded-full font-bold ${lang === "en" ? "bg-black text-white" : "opacity-50"}`}
+            >
+              EN
+            </button>
+            <button
+              onClick={() => setLang("hi")}
+              className={`px-5 py-2 rounded-full font-bold ${lang === "hi" ? "bg-black text-white" : "opacity-50"}`}
+            >
+              हिंदी
+            </button>
+          </div>
+
+          <button className="flex items-center gap-3 px-8 py-4 rounded-full text-white font-black text-lg shadow-2xl transition-all hover:scale-105 active:scale-95" 
+                  style={{ backgroundColor: colors.accent }}>
+            <Plus size={24} /> Create Update
+          </button>
         </div>
 
+        {/* News Grid */}
         {loading ? (
           <div className="h-[60vh] flex items-center justify-center text-3xl font-black animate-pulse" style={{ color: colors.text.muted }}>
             Loading news...
@@ -80,6 +138,7 @@ export default function Feed() {
                      minHeight: '550px'
                    }}>
                 
+                {/* Image */}
                 <div className="w-full h-72 rounded-[40px] overflow-hidden bg-black/5 relative">
                   {article.urlToImage ? (
                     <img src={article.urlToImage} alt="news" className="w-full h-full object-cover" />
@@ -90,16 +149,21 @@ export default function Feed() {
                   )}
                 </div>
 
+                {/* Content */}
                 <div className="flex flex-col gap-4 flex-1">
                   <h3 className="text-2xl font-black leading-tight" style={{ color: colors.text.main }}>
-                    {article.title}
+                    {lang === "hi" ? article.title_hi : article.title}
                   </h3>
 
                   <p className="text-lg opacity-60 line-clamp-3" style={{ color: colors.text.muted }}>
-                    {article.description || "Read more about this healthcare update."}
+                    {lang === "hi" 
+                      ? (article.desc_hi || "विस्तृत स्वास्थ्य समाचार पढ़ें।")
+                      : (article.description || "Read more about this healthcare update.")
+                    }
                   </p>
                 </div>
 
+                {/* Footer */}
                 <div className="flex items-center justify-between pt-6 border-t" style={{ borderColor: `${colors.border}40` }}>
                   <div className="flex gap-6">
                     <button className="flex items-center gap-2 text-sm">

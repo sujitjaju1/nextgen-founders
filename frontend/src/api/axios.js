@@ -2,7 +2,7 @@ import axios from 'axios'
 
 const api = axios.create({
     baseURL: '/api',   // proxy handle karega
-    timeout: 1200000,
+    timeout: 30000,
 })
 
 // Inject JWT token on every request

@@ -1,8 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { GoogleMap, useJsApiLoader, MarkerF } from '@react-google-maps/api'
-import api from '../api/axios'
 import { 
-    Loader2, Star, MapPin, Clock, Activity, Phone, User, MessageSquare, AlertTriangle
+    Loader2, Star, MapPin, Clock, Activity, Phone, User, MessageSquare
 } from 'lucide-react'
 
 const DOC_TYPES = ['All', 'General', 'Cardiologist', 'Neurologist', 'Dermatologist', 'Pediatrician'];
@@ -52,9 +51,9 @@ const DOCTORS_DATA = [
 ];
 
 export default function Appointment() {
-    const { isLoaded, loadError } = useJsApiLoader({
+    const { isLoaded } = useJsApiLoader({
         id: 'google-map-script',
-        googleMapsApiKey: GOOGLE_MAPS_API_KEY
+        googleMapsApiKey: "AIzaSyDbf-0RE5tPCnf-J5rBKbpT81IPY6mlHVM" // Apni API key yahan dalein
     });
 
     const [selectedType, setSelectedType] = useState('All');
@@ -102,18 +101,6 @@ export default function Appointment() {
             alert(error.response?.data?.detail || "Failed to book appointment. Please make sure the doctor exists in the database.");
         }
     };
-
-    if (!GOOGLE_MAPS_API_KEY) {
-        return (
-            <MapUnavailable message="Google Maps API key is missing. Add VITE_GOOGLE_MAPS_API_KEY in frontend/.env to enable the map." />
-        );
-    }
-
-    if (loadError) {
-        return (
-            <MapUnavailable message="Google Maps failed to load. Please check the API key and browser console for Maps errors." />
-        );
-    }
 
     if (!isLoaded) return (
         <div className="h-screen bg-[var(--background-primary)] flex items-center justify-center">
@@ -300,28 +287,6 @@ export default function Appointment() {
     );
 }
 
-function MapUnavailable({ message }) {
-    return (
-        <div className="h-screen bg-[var(--background-primary)] text-[var(--text-main)] flex items-center justify-center px-6">
-            <div className="max-w-xl w-full rounded-[2rem] border border-[var(--border)] bg-[var(--background-secondary)] p-8 text-center shadow-xl">
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/10 text-red-500">
-                    <AlertTriangle className="h-7 w-7" />
-                </div>
-                <h2 className="text-xl font-black mb-2">Map Unavailable</h2>
-                <p className="text-sm opacity-70 mb-6">{message}</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
-                    {DOCTORS_DATA.map((doc) => (
-                        <div key={doc.id} className="rounded-2xl border border-[var(--border)] p-4">
-                            <div className="font-bold text-sm">{doc.name}</div>
-                            <div className="text-xs opacity-60 mt-1">{doc.address}</div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        </div>
-    );
-}
-
 const darkMapStyles = [
     { "elementType": "geometry", "stylers": [{ "color": "#f5f5f5" }] },
     { "featureType": "water", "elementType": "geometry", "stylers": [{ "color": "#c9c9c9" }] },
@@ -334,4 +299,3 @@ const lightMapStyles = [
     { "featureType": "road", "elementType": "geometry", "stylers": [{ "color": "#112D27" }] },
     { "featureType": "water", "elementType": "geometry", "stylers": [{ "color": "#05110E" }] }
 ];
-const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''
