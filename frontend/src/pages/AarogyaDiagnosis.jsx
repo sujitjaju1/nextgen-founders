@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import styles from "../style/styles.json"; // Theme import
 import { applyTheme } from "../utils/themeHelper";
 import { useNavigate } from "react-router-dom";
+import api from "../api/axios";
 // ── Symptom tag input ─────────────────────────────────────────────────────────
 function SymptomInput({ symptoms, setSymptoms, colors }) {
   const [input, setInput] = useState("");
@@ -116,9 +117,20 @@ function ConfidenceBar({ value, label, highlight, colors }) {
   );
 }
 
+function pickLocalizedText(lang, englishText, hindiText) {
+  if (lang === "hi" && hindiText) return hindiText;
+  return englishText;
+}
+
+function hasHindiText(value) {
+  if (!value) return false;
+  return /[\u0900-\u097F]/.test(String(value));
+}
+
 // ── Result card ───────────────────────────────────────────────────────────────
-function ResultCard({ result, colors }) {
+function ResultCard({ result, colors, lang }) {
   if (result.status === "low_confidence") {
+    const differential = lang === "hi" && result.differential_hi?.length ? result.differential_hi : result.differential;
     return (
       <div className="card warn-card" style={{
         backgroundColor: colors.background.island,
@@ -130,13 +142,17 @@ function ResultCard({ result, colors }) {
         textAlign: 'center'
       }}>
         <div className="card-icon" style={{ fontSize: '28px', marginBottom: '10px' }}>⚠</div>
-        <h3 style={{ margin: "0 0 6px", fontSize: "17px" }}>More symptoms needed</h3>
+        <h3 style={{ margin: "0 0 6px", fontSize: "17px" }}>
+          {lang === "hi" ? "और लक्षण जोड़ें" : "More symptoms needed"}
+        </h3>
         <p style={{ margin: "0 0 16px", color: colors.text.muted, fontSize: "14px" }}>
-          {result.message}
+          {pickLocalizedText(lang, result.message, result.message_hi)}
         </p>
-        <div style={{ fontSize: "13px", color: colors.text.muted, textAlign: 'left', marginBottom: '10px' }}>Possible conditions:</div>
-        {result.differential.map((d) => (
-          <ConfidenceBar key={d.rank} value={d.confidence} label={d.disease} highlight={false} colors={colors} />
+        <div style={{ fontSize: "13px", color: colors.text.muted, textAlign: 'left', marginBottom: '10px' }}>
+          {lang === "hi" ? "संभावित स्थितियाँ:" : "Possible conditions:"}
+        </div>
+        {(differential || []).map((d) => (
+          <ConfidenceBar key={d.rank} value={d.confidence} label={pickLocalizedText(lang, d.disease, d.disease_hi)} highlight={false} colors={colors} />
         ))}
       </div>
     );
@@ -154,10 +170,10 @@ function ResultCard({ result, colors }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
             <div style={{ fontSize: "11px", letterSpacing: "0.1em", textTransform: "uppercase", color: colors.accent, marginBottom: "6px", fontWeight: '700' }}>
-              Predicted condition
+              {lang === "hi" ? "अनुमानित स्थिति" : "Predicted condition"}
             </div>
             <h2 style={{ margin: 0, fontSize: "28px", fontWeight: "700", color: colors.text.main }}>
-              {result.disease}
+              {pickLocalizedText(lang, result.disease, result.disease_hi)}
             </h2>
           </div>
           <div className="confidence-badge" style={{ backgroundColor: `${colors.accent}20`, color: colors.accent, padding: '8px 14px', borderRadius: '10px', fontWeight: '700' }}>
@@ -165,25 +181,30 @@ function ResultCard({ result, colors }) {
           </div>
         </div>
         <div style={{ marginTop: "18px", fontSize: "13px", color: colors.text.muted }}>
-          See a <strong style={{ color: colors.text.main }}>{result.specialist}</strong>
+          {lang === "hi" ? "देखें " : "See a "}
+          <strong style={{ color: colors.text.main }}>
+            {pickLocalizedText(lang, result.specialist, result.specialist_hi)}
+          </strong>
         </div>
       </div>
 
       <div className="card" style={{ backgroundColor: colors.background.island, border: `1px solid ${colors.border}`, padding: '24px', borderRadius: '16px' }}>
-        <div className="card-label" style={{ fontSize: '11px', textTransform: 'uppercase', color: colors.text.muted, marginBottom: '14px', fontWeight: '600' }}>Differential diagnosis</div>
-        {result.differential.map((d) => (
-          <ConfidenceBar key={d.rank} value={d.confidence} label={d.disease} highlight={d.rank === 1} colors={colors} />
+        <div className="card-label" style={{ fontSize: '11px', textTransform: 'uppercase', color: colors.text.muted, marginBottom: '14px', fontWeight: '600' }}>
+          {lang === "hi" ? "विभेदक निदान" : "Differential diagnosis"}
+        </div>
+        {(lang === "hi" && result.differential_hi?.length ? result.differential_hi : result.differential).map((d) => (
+          <ConfidenceBar key={d.rank} value={d.confidence} label={pickLocalizedText(lang, d.disease, d.disease_hi)} highlight={d.rank === 1} colors={colors} />
         ))}
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
         <div className="card" style={{ backgroundColor: colors.background.island, border: `1px solid ${colors.border}`, padding: '20px', borderRadius: '16px' }}>
-          <div className="card-label" style={{ fontSize: '11px', color: colors.text.muted, fontWeight: '600', marginBottom: '10px' }}>Precautions</div>
-          <p style={{ margin: 0, fontSize: "14px", lineHeight: "1.7", color: colors.text.main }}>{result.precautions}</p>
+          <div className="card-label" style={{ fontSize: '11px', color: colors.text.muted, fontWeight: '600', marginBottom: '10px' }}>{lang === "hi" ? "सावधानियाँ" : "Precautions"}</div>
+          <p style={{ margin: 0, fontSize: "14px", lineHeight: "1.7", color: colors.text.main }}>{pickLocalizedText(lang, result.precautions, result.precautions_hi)}</p>
         </div>
         <div className="card" style={{ backgroundColor: colors.background.island, border: `1px solid ${colors.border}`, padding: '20px', borderRadius: '16px' }}>
-          <div className="card-label" style={{ fontSize: '11px', color: colors.text.muted, fontWeight: '600', marginBottom: '10px' }}>Diet</div>
-          <p style={{ margin: 0, fontSize: "14px", lineHeight: "1.7", color: colors.text.main }}>{result.diet}</p>
+          <div className="card-label" style={{ fontSize: '11px', color: colors.text.muted, fontWeight: '600', marginBottom: '10px' }}>{lang === "hi" ? "आहार" : "Diet"}</div>
+          <p style={{ margin: 0, fontSize: "14px", lineHeight: "1.7", color: colors.text.main }}>{pickLocalizedText(lang, result.diet, result.diet_hi)}</p>
         </div>
       </div>
     </div>
@@ -351,6 +372,7 @@ export default function AarogyaDiagnosis() {
   const [lang, setLang] = useState("en");
   const [symptoms, setSymptoms] = useState([]);
   const [result, setResult] = useState(null);
+  const [translatedHiResult, setTranslatedHiResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const navigate = useNavigate();
@@ -388,6 +410,7 @@ export default function AarogyaDiagnosis() {
       });
       const data = await res.json();
       setResult(data);
+      setTranslatedHiResult(null);
 
     } catch (e) {
       setError(lang === "hi" ? "सर्वर से कनेक्ट नहीं हो सका।" : "Server connection failed.");
@@ -395,6 +418,85 @@ export default function AarogyaDiagnosis() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const translateForHindiView = async () => {
+      if (lang !== "hi" || !result) {
+        setTranslatedHiResult(null);
+        return;
+      }
+
+      const translateToHindi = async (text) => {
+        if (!text) return text;
+        if (hasHindiText(text)) return text;
+        try {
+          const { data } = await api.post("/translate", {
+            q: String(text),
+            source: "en",
+            target: "hi",
+          });
+          const translated = data?.translatedText || text;
+          return translated;
+        } catch {
+          return text;
+        }
+      };
+
+      try {
+        const disease_hi = await translateToHindi(result.disease_hi || result.disease || "");
+        const specialist_hi = await translateToHindi(result.specialist_hi || result.specialist || "");
+        const precautions_hi = await translateToHindi(result.precautions_hi || result.precautions || "");
+        const diet_hi = await translateToHindi(result.diet_hi || result.diet || "");
+        const message_hi = await translateToHindi(result.message_hi || result.message || "");
+
+        const questionsSource = Array.isArray(result.questions_hi) && result.questions_hi.length
+          ? result.questions_hi
+          : (Array.isArray(result.questions) ? result.questions : []);
+        const questions_hi = await Promise.all(questionsSource.map((q) => translateToHindi(q)));
+
+        const differentialSource = Array.isArray(result.differential_hi) && result.differential_hi.length
+          ? result.differential_hi
+          : (Array.isArray(result.differential) ? result.differential : []);
+
+        const differential_hi = await Promise.all(
+          differentialSource.map(async (d) => ({
+            ...d,
+            disease_hi: await translateToHindi(d?.disease_hi || d?.disease || ""),
+          }))
+        );
+
+        setTranslatedHiResult({
+          ...result,
+          disease_hi,
+          specialist_hi,
+          precautions_hi,
+          diet_hi,
+          message_hi,
+          questions_hi,
+          differential_hi,
+        });
+      } catch {
+        setTranslatedHiResult(result);
+      }
+    };
+
+    translateForHindiView();
+  }, [lang, result]);
+
+  const activeResult = lang === "hi" ? (translatedHiResult || result) : result;
+
+  const displayResult = activeResult
+    ? {
+        ...activeResult,
+        disease: pickLocalizedText(lang, activeResult.disease, activeResult.disease_hi),
+        specialist: pickLocalizedText(lang, activeResult.specialist, activeResult.specialist_hi),
+        precautions: pickLocalizedText(lang, activeResult.precautions, activeResult.precautions_hi),
+        diet: pickLocalizedText(lang, activeResult.diet, activeResult.diet_hi),
+        message: pickLocalizedText(lang, activeResult.message, activeResult.message_hi),
+        differential: lang === "hi" && activeResult.differential_hi?.length ? activeResult.differential_hi : activeResult.differential,
+        questions: lang === "hi" && activeResult.questions_hi?.length ? activeResult.questions_hi : activeResult.questions,
+      }
+    : null;
 
   return (
     <div className="pt-28 min-h-screen bg-[var(--background-primary)] text-[var(--text-main)] px-6 pb-12 overflow-x-hidden">
@@ -404,7 +506,7 @@ export default function AarogyaDiagnosis() {
         {/* Header */}
         <div style={{ textAlign: "center", marginBottom: "40px" }}>
           <button
-            onClick={() => { setLang((l) => (l === "en" ? "hi" : "en")); setResult(null); }}
+            onClick={() => { setLang((l) => (l === "en" ? "hi" : "en")); }}
             style={{
               position: "absolute",
               right: 24,
@@ -473,12 +575,12 @@ export default function AarogyaDiagnosis() {
         </div>
 
         {error && <div style={{ color: '#e76f51', textAlign: 'center', marginBottom: '20px' }}>{error}</div>}
-        {result && (
+        {displayResult && (
           <>
-            <ResultCard result={result} colors={current_colors} />
+            <ResultCard result={displayResult} colors={current_colors} lang={lang} />
 
             {/* 🔥 Questions Block */}
-            {result.questions && result.questions.length > 0 && (
+            {displayResult.questions && displayResult.questions.length > 0 && (
               <div
                 style={{
                   marginTop: "20px",
@@ -497,11 +599,11 @@ export default function AarogyaDiagnosis() {
                     textTransform: "uppercase",
                   }}
                 >
-                  Questions to ask your doctor
+                  {lang === "hi" ? "डॉक्टर से पूछने के लिए प्रश्न" : "Questions to ask your doctor"}
                 </div>
 
                 <ul style={{ paddingLeft: "18px", margin: 0 }}>
-                  {result.questions.map((q, i) => (
+                  {displayResult.questions.map((q, i) => (
                     <li
                       key={i}
                       style={{
@@ -540,7 +642,7 @@ export default function AarogyaDiagnosis() {
                     marginBottom: "4px",
                   }}
                 >
-                  Check health risks in your area
+                  {lang === "hi" ? "अपने क्षेत्र में स्वास्थ्य जोखिम देखें" : "Check health risks in your area"}
                 </div>
 
                 <div
@@ -549,7 +651,7 @@ export default function AarogyaDiagnosis() {
                     color: current_colors.text.muted,
                   }}
                 >
-                  See nearby outbreaks, symptoms & doctors
+                  {lang === "hi" ? "पास के प्रकोप, लक्षण और डॉक्टर देखें" : "See nearby outbreaks, symptoms & doctors"}
                 </div>
               </div>
 
@@ -570,7 +672,7 @@ export default function AarogyaDiagnosis() {
                   whiteSpace: "nowrap",
                 }}
               >
-                Explore →
+                {lang === "hi" ? "देखें →" : "Explore →"}
               </button>
             </div>
           </>

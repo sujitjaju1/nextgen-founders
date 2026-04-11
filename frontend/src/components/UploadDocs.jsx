@@ -1,44 +1,29 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom"; // Navigation ke liye
 import { 
   LineChart, Line, XAxis, YAxis, Tooltip, 
   ResponsiveContainer, CartesianGrid, ReferenceArea 
 } from "recharts";
 import { 
   Activity, Check, Plus, Upload, X, 
-  FilePlus, ExternalLink, GitCompare, Loader2
+  FilePlus, ExternalLink, GitCompare // Compare icon
 } from "lucide-react";
-import toast from "react-hot-toast";
-import api from "../api/axios";
 
 export default function MedicalVault() {
-  const navigate = useNavigate(); 
+  const navigate = useNavigate(); // Hook for navigation
   const [trendData, setTrendData] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("Blood Report");
   const [activeMetrics, setActiveMetrics] = useState(["hb"]); 
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadFile, setUploadFile] = useState(null);
   const [uploadData, setUploadData] = useState({ date: "", category: "Blood Report", fileName: "" });
 
-  const fetchReports = async () => {
-    try {
-      const { data } = await api.get('/reports');
-      // Format data for Recharts: flatten the metrics object. 
-      // Also filter out any null values visually if needed, though Recharts handles nulls by breaking the line.
-      const formatted = data.map(item => ({
-        ...item,
-        date: item.date,
-        ...(item.metrics || {})
-      }));
-      setTrendData(formatted);
-    } catch (err) {
-      toast.error(err.response?.data?.detail || "Failed to fetch reports");
-    }
-  };
-
   useEffect(() => {
-    fetchReports();
+    const dummy = [
+      { date: "2026-03-01", hb: 13.5, wbc: 6500, platelets: 210000, fasting: 95 },
+      { date: "2026-03-15", hb: 12.2, wbc: 8200, platelets: 195000, fasting: 110 },
+      { date: "2026-04-01", hb: 14.2, wbc: 6800, platelets: 225000, fasting: 102 },
+    ];
+    setTrendData(dummy);
   }, []);
 
   const configs = {
@@ -53,36 +38,11 @@ export default function MedicalVault() {
     "ECG/Radiology": [] 
   };
 
-  const handleFileUpload = async (e) => {
+  const handleFileUpload = (e) => {
     e.preventDefault();
-    if (!uploadData.date || !uploadFile) return toast.error("Please provide both a date and a file");
-
-    const formData = new FormData();
-    formData.append("date", uploadData.date);
-    formData.append("category", uploadData.category);
-    formData.append("file", uploadFile);
-
-    setIsUploading(true);
-    try {
-      const { data } = await api.post('/reports/upload', formData, {
-        headers: { "Content-Type": "multipart/form-data" }
-      });
-      // Optionally show extracted details to the user
-      const ex = data.metrics || {};
-      toast.success(
-        `Report Vaulted! Found: \n` + 
-        Object.entries(ex).map(([k,v]) => v !== null ? `${k.toUpperCase()}: ${v}` : '').filter(Boolean).join(' | ')
-      );
-      
-      setIsUploadOpen(false);
-      setUploadData({ date: "", category: "Blood Report", fileName: "" });
-      setUploadFile(null);
-      fetchReports(); // refresh graph
-    } catch (err) {
-      toast.error(err.response?.data?.detail || "Failed to upload file");
-    } finally {
-      setIsUploading(false);
-    }
+    if (!uploadData.date || !uploadData.fileName) return alert("Please fill all details");
+    setIsUploadOpen(false);
+    setUploadData({ date: "", category: "Blood Report", fileName: "" });
   };
 
   const toggleMetric = (key) => {
@@ -90,9 +50,6 @@ export default function MedicalVault() {
   };
 
   const focusedMetric = activeMetrics.length === 1 ? configs[selectedCategory]?.find(m => m.key === activeMetrics[0]) : null;
-
-  // Filter trendData based on selected category before feeding to graph (if you want graphs separated by category)
-  const categoryData = trendData.filter(t => t.category === selectedCategory);
 
   return (
     <div className="min-h-screen pt-28 pb-12 px-6 lg:px-12 transition-colors duration-500"
@@ -107,6 +64,7 @@ export default function MedicalVault() {
                 <p className="text-lg opacity-60" style={{ color: "var(--text-muted)" }}>Your digital health history, organized & visualized.</p>
             </div>
             <div className="flex items-center gap-4">
+                {/* COMPARE BUTTON - Added in Header */}
                 <button 
                     onClick={() => navigate("/compare")}
                     className="flex items-center gap-3 px-8 py-5 rounded-[2rem] font-black border-2 transition-all hover:bg-black/5 active:scale-95"
@@ -150,6 +108,7 @@ export default function MedicalVault() {
                 ))}
             </div>
 
+            {/* OPTIONAL: Compare Button at bottom of sidebar too */}
             <div className="mt-12 p-8 rounded-[3rem] border-2 border-dashed border-[var(--border)] text-center">
                 <p className="text-xs font-bold opacity-40 mb-4 uppercase tracking-wider">Health Insights</p>
                 <h4 className="font-black mb-4">Analyze Trends</h4>
@@ -193,15 +152,10 @@ export default function MedicalVault() {
                     <h3 className="text-2xl font-black">Visual Analysis Not Available</h3>
                     <p className="max-w-xs opacity-60">ECG and Radiology reports are stored as high-res images/PDFs.</p>
                 </div>
-              ) : categoryData.length === 0 ? (
-                <div className="h-[450px] flex flex-col items-center justify-center text-center space-y-4">
-                    <h3 className="text-2xl font-black opacity-60">No data found</h3>
-                    <p className="max-w-xs opacity-40">Upload reports in this category to track your metrics.</p>
-                </div>
               ) : (
                 <div className="h-[450px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={categoryData}>
+                    <LineChart data={trendData}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.2} />
                         <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: "var(--text-muted)", fontSize: 11 }} dy={10} />
                         <YAxis yAxisId="left" hide={!activeMetrics.some(k => configs[selectedCategory].find(m => m.key === k).yId === 'left')} axisLine={false} tickLine={false} />
@@ -211,8 +165,7 @@ export default function MedicalVault() {
                             <ReferenceArea yAxisId={focusedMetric.yId} y1={focusedMetric.min} y2={focusedMetric.max} fill="#10B981" fillOpacity={0.1} />
                         )}
                         {configs[selectedCategory].filter(m => activeMetrics.includes(m.key)).map((m) => (
-                            // Use connectNulls=true so graphs don't break randomly if metrics are null.
-                            <Line connectNulls key={m.key} yAxisId={m.yId} type="monotone" dataKey={m.key} stroke={m.color} strokeWidth={6} dot={{ r: 6, fill: m.color }} animationDuration={1000} />
+                            <Line key={m.key} yAxisId={m.yId} type="monotone" dataKey={m.key} stroke={m.color} strokeWidth={6} dot={{ r: 6, fill: m.color }} animationDuration={1000} />
                         ))}
                     </LineChart>
                     </ResponsiveContainer>
@@ -230,7 +183,7 @@ export default function MedicalVault() {
                style={{ backgroundColor: "var(--background-secondary)", border: "1px solid var(--border)" }}>
             <div className="flex justify-between items-center mb-10">
                 <h3 className="text-3xl font-black tracking-tighter">Add Report</h3>
-                <button onClick={() => !isUploading && setIsUploadOpen(false)} className="p-3 hover:bg-black/5 rounded-full disabled:opacity-50">
+                <button onClick={() => setIsUploadOpen(false)} className="p-3 hover:bg-black/5 rounded-full">
                     <X size={28} />
                 </button>
             </div>
@@ -238,47 +191,30 @@ export default function MedicalVault() {
                 <input 
                     type="date" required 
                     value={uploadData.date}
-                    disabled={isUploading}
                     onChange={(e) => setUploadData({...uploadData, date: e.target.value})}
-                    className="w-full p-6 rounded-[1.8rem] bg-black/5 dark:bg-white/5 border border-transparent focus:border-[var(--accent)] outline-none font-bold disabled:opacity-50"
+                    className="w-full p-6 rounded-[1.8rem] bg-black/5 dark:bg-white/5 border border-transparent focus:border-[var(--accent)] outline-none font-bold"
                 />
                 <select 
                     value={uploadData.category}
-                    disabled={isUploading}
                     onChange={(e) => setUploadData({...uploadData, category: e.target.value})}
-                    className="w-full p-6 rounded-[1.8rem] bg-black/5 dark:bg-white/5 border border-transparent focus:border-[var(--accent)] outline-none font-bold appearance-none cursor-pointer disabled:opacity-50"
+                    className="w-full p-6 rounded-[1.8rem] bg-black/5 dark:bg-white/5 border border-transparent focus:border-[var(--accent)] outline-none font-bold appearance-none cursor-pointer"
                 >
                     {Object.keys(configs).map(cat => <option key={cat} value={cat}>{cat}</option>)}
                 </select>
                 <div className="relative group">
                     <input 
                         type="file" 
-                        accept=".pdf,.png,.jpg,.jpeg"
-                        disabled={isUploading}
-                        onChange={(e) => {
-                          const file = e.target.files[0];
-                          if (file) {
-                             setUploadFile(file);
-                             setUploadData({...uploadData, fileName: file.name});
-                          }
-                        }}
-                        className="absolute inset-0 opacity-0 cursor-pointer z-10 disabled:cursor-not-allowed"
+                        onChange={(e) => setUploadData({...uploadData, fileName: e.target.files[0]?.name})}
+                        className="absolute inset-0 opacity-0 cursor-pointer z-10"
                     />
-                    <div className={`p-10 border-2 border-dashed rounded-[2rem] transition-all flex flex-col items-center justify-center bg-black/5 dark:bg-white/5 ${isUploading ? 'border-[var(--border)] opacity-50' : 'border-[var(--border)] group-hover:border-[var(--accent)]'}`}>
-                        <Upload size={32} className={`mb-4 ${isUploading ? 'text-[var(--text-muted)]' : 'text-[var(--accent)]'}`} />
+                    <div className="p-10 border-2 border-dashed rounded-[2rem] border-[var(--border)] group-hover:border-[var(--accent)] transition-all flex flex-col items-center justify-center bg-black/5 dark:bg-white/5">
+                        <Upload size={32} className="mb-4 text-[var(--accent)]" />
                         <span className="font-bold text-sm text-center">{uploadData.fileName || "Select PDF or Image"}</span>
                     </div>
                 </div>
-                <button type="submit" disabled={isUploading} className="w-full py-6 rounded-[2rem] font-black text-white transition-all shadow-xl active:scale-95 text-lg flex items-center justify-center gap-3 disabled:opacity-70 disabled:active:scale-100"
+                <button type="submit" className="w-full py-6 rounded-[2rem] font-black text-white transition-all shadow-xl active:scale-95 text-lg"
                         style={{ backgroundColor: "var(--accent)" }}>
-                    {isUploading ? (
-                      <>
-                        <Loader2 className="animate-spin" size={24} />
-                        Extracting Data...
-                      </>
-                    ) : (
-                      "Add to Vault"
-                    )}
+                    Add to Vault
                 </button>
             </form>
           </div>
