@@ -1,12 +1,12 @@
 import React, { useState, useCallback } from "react";
 import { 
   Mail, Phone, MapPin, Briefcase, Edit3, Save, Camera,
-  Globe, GraduationCap, Clock, Target, Search, AlertTriangle
+  Globe, GraduationCap, Clock, Target, Search
 } from "lucide-react";
 import { GoogleMap, useJsApiLoader, Marker, StandaloneSearchBox } from "@react-google-maps/api";
 import { motion } from "framer-motion";
 
-const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
+const GOOGLE_MAPS_API_KEY = "AIzaSyDbf-0RE5tPCnf-J5rBKbpT81IPY6mlHVM";
 
 export default function DoctorProfile() {
   const [is_editing, set_is_editing] = useState(false);
@@ -26,7 +26,7 @@ export default function DoctorProfile() {
 
   const [temp_profile, set_temp_profile] = useState({ ...profile });
 
-  const { isLoaded, loadError } = useJsApiLoader({
+  const { isLoaded } = useJsApiLoader({
     id: 'google-map-script',
     googleMapsApiKey: GOOGLE_MAPS_API_KEY,
     libraries: ['places']
@@ -117,16 +117,6 @@ export default function DoctorProfile() {
                     onChange={(newCoords) => set_temp_profile({...temp_profile, coordinates: newCoords})}
                     setAddress={(newAddr) => set_temp_profile(prev => ({...prev, location: newAddr}))}
                   />
-                ) : loadError || !GOOGLE_MAPS_API_KEY ? (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-center px-6 opacity-80">
-                    <AlertTriangle className="mb-3 text-red-500" size={28} />
-                    <div className="font-black mb-2">Map unavailable</div>
-                    <div className="text-sm opacity-60">
-                      {!GOOGLE_MAPS_API_KEY
-                        ? "Add VITE_GOOGLE_MAPS_API_KEY in frontend/.env to enable map picking."
-                        : "Google Maps failed to load. Check the API key and billing restrictions."}
-                    </div>
-                  </div>
                 ) : (
                   <div className="w-full h-full flex items-center justify-center opacity-20 font-black">Loading Maps...</div>
                 )}

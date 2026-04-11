@@ -1,4 +1,5 @@
 import { CheckCircle, Info } from 'lucide-react'
+import VoiceReadButton from './VoiceReadButton'
 
 const confidenceColor = (c) => {
     if (!c) return 'text-slate-400'
@@ -12,6 +13,13 @@ export default function ResultCard({ result, type }) {
 
     const confidence = result.confidence
     const pct = confidence ? `${(confidence * 100).toFixed(1)}%` : 'N/A'
+    const toRead = [
+        `Prediction: ${result.prediction || ''}`,
+        `Confidence: ${pct}`,
+        result.explanation ? `Explanation: ${result.explanation}` : '',
+        result.matched_symptoms?.length ? `Recognised symptoms: ${result.matched_symptoms.join(', ')}` : '',
+        'Disclaimer: This is an AI-assisted result. Always consult a qualified medical professional.',
+    ].filter(Boolean).join('. ')
 
     return (
         <div className="glass-card p-6 animate-slide-up">
@@ -30,6 +38,11 @@ export default function ResultCard({ result, type }) {
                 </div>
             </div>
 
+            <div className="mb-5 flex justify-end">
+                <VoiceReadButton text={toRead} />
+            </div>
+
+            {/* Confidence bar */}
             {confidence && (
                 <div className="mb-6">
                     <div className="h-2 bg-white/10 rounded-full overflow-hidden">
@@ -41,6 +54,7 @@ export default function ResultCard({ result, type }) {
                 </div>
             )}
 
+            {/* All scores */}
             {result.all_scores && (
                 <div>
                     <p className="text-slate-400 text-sm mb-3 flex items-center gap-1">
@@ -65,6 +79,7 @@ export default function ResultCard({ result, type }) {
                 </div>
             )}
 
+            {/* Explanation */}
             {result.explanation && (
                 <div className="mt-5 p-4 rounded-xl bg-white/5 border border-white/10">
                     <p className="text-slate-400 text-sm mb-1 flex items-center gap-1">
@@ -74,6 +89,7 @@ export default function ResultCard({ result, type }) {
                 </div>
             )}
 
+            {/* Matched symptoms */}
             {result.matched_symptoms && result.matched_symptoms.length > 0 && (
                 <div className="mt-4">
                     <p className="text-slate-400 text-sm mb-2">Recognised symptoms</p>
@@ -90,6 +106,7 @@ export default function ResultCard({ result, type }) {
                 </div>
             )}
 
+            {/* Disclaimer */}
             <div className="mt-6 flex items-start gap-2 text-slate-500 text-xs">
                 <CheckCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-accent-500" />
                 This is an AI-assisted result. Always consult a qualified medical professional.
