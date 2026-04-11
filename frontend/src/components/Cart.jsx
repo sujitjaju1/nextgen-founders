@@ -1,5 +1,5 @@
 import React from "react";
-import { Trash2, ArrowLeft, ShoppingBag, ChevronRight, Plus, Minus } from "lucide-react";
+import { Trash2, ArrowLeft, ShoppingBag, ChevronRight, Plus, Minus, Pill } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import styles from "../style/styles.json";
 

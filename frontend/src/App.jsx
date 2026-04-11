@@ -33,8 +33,13 @@ function Layout() {
     // --- CART LOGIC START ---
     // LocalStorage se data load karna
     const [cart, setCart] = useState(() => {
-        const savedCart = localStorage.getItem("arogya_cart");
-        return savedCart ? JSON.parse(savedCart) : [];
+        try {
+            const savedCart = localStorage.getItem("arogya_cart");
+            return savedCart ? JSON.parse(savedCart) : [];
+        } catch {
+            localStorage.removeItem("arogya_cart");
+            return [];
+        }
     });
 
     // Cart change hote hi LocalStorage update karna
