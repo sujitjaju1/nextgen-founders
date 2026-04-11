@@ -1,8 +1,12 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from aarogya_pipeline import AarogyaAI
-from deep_translator import GoogleTranslator
 import os, json, traceback, logging
+
+try:
+    from deep_translator import GoogleTranslator
+except Exception:  # pragma: no cover - optional dependency fallback
+    GoogleTranslator = None
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
@@ -21,26 +25,55 @@ print("[Aarogya AI] Server ready.")
 # ── Translation: Hindi → English (NO GEMINI) ───────────
 def translate_symptoms_hi_to_en(symptoms_hi: str) -> str:
     try:
+        if GoogleTranslator is None:
+            return symptoms_hi
         translated = GoogleTranslator(source='hi', target='en').translate(symptoms_hi)
         return translated
     except Exception as e:
         print(f"[Translation error] {e}")
         return symptoms_hi
 
+def _translate_en_to_hi(text: str) -> str:
+    if not text:
+        return text
+    if GoogleTranslator is None:
+        return text
+    try:
+        translated = GoogleTranslator(source='en', target='hi').translate(str(text))
+        return translated or text
+    except Exception as e:
+        print(f"[Hindi translation error] {e}")
+        return text
+
 # ── Translation: English → Hindi (NO GEMINI) ───────────
 def translate_result_to_hindi(result: dict) -> dict:
     try:
-        translator = GoogleTranslator(source='en', target='hi')
+        translated = {}
 
-        return {
-            "disease_hi": translator.translate(result.get("disease", "")),
-            "specialist_hi": translator.translate(result.get("specialist", "")),
-            "precautions_hi": translator.translate(result.get("precautions", "")),
-            "diet_hi": translator.translate(result.get("diet", "")),
-            "questions_hi": [
-                translator.translate(q) for q in result.get("questions", [])
+        if "disease" in result:
+            translated["disease_hi"] = _translate_en_to_hi(result.get("disease", ""))
+        if "specialist" in result:
+            translated["specialist_hi"] = _translate_en_to_hi(result.get("specialist", ""))
+        if "precautions" in result:
+            translated["precautions_hi"] = _translate_en_to_hi(result.get("precautions", ""))
+        if "diet" in result:
+            translated["diet_hi"] = _translate_en_to_hi(result.get("diet", ""))
+        if "questions" in result:
+            translated["questions_hi"] = [
+                _translate_en_to_hi(q) for q in result.get("questions", [])
             ]
-        }
+        if "differential" in result:
+            translated["differential_hi"] = [
+                {
+                    **item,
+                    "disease_hi": _translate_en_to_hi(item.get("disease", "")),
+                }
+                for item in result.get("differential", [])
+            ]
+        if "message" in result:
+            translated["message_hi"] = _translate_en_to_hi(result.get("message", ""))
+
+        return translated
     except Exception as e:
         print(f"[Hindi translation error] {e}")
         return {}
@@ -119,6 +152,13 @@ def diagnose():
 
     # Hindi translation
     if lang == "hi" and result.get("status") == "ok":
+        try:
+            hi = translate_result_to_hindi(result)
+            result.update(hi)
+        except Exception as e:
+            print(f"[Hindi translation failed] {e}")
+
+    if lang == "hi" and result.get("status") == "low_confidence":
         try:
             hi = translate_result_to_hindi(result)
             result.update(hi)
