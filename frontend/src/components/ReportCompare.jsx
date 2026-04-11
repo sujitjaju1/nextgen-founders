@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { FileUp, Activity, ArrowRight, Info, AlertCircle, CheckCircle2 } from 'lucide-react';
+import VoiceReadButton from './VoiceReadButton.jsx'
 
+// Using your theme variables for consistency
 const STATUS_COLORS = {
   normal: 'var(--semantic-success)',
   warn: 'var(--semantic-warning)',
@@ -70,17 +72,35 @@ export default function ReportCompare() {
     : [];
 
   const tabs = result ? ['All', ...result.categories] : [];
+  const voiceText = (() => {
+    if (loading) return 'Analysing your reports. Please wait.'
+    if (!result) return ''
+
+    const rows = filteredTests.slice(0, 30).map((row) => {
+      const delta = row.delta_pct != null ? `${row.delta_pct}%` : 'no change'
+      return `${row.test}: ${result.date1} ${row.value1}. ${result.date2} ${row.value2}. Change ${delta}.`
+    })
+
+    return [
+      `Comparing ${result.date1} to ${result.date2}.`,
+      activeTab !== 'All' ? `Category: ${activeTab}.` : '',
+      ...rows,
+      filteredTests.length > 30 ? 'More results are available on screen.' : '',
+    ].filter(Boolean).join(' ')
+  })()
 
   return (
     <div className="min-h-screen pt-32 pb-20 px-6 transition-colors duration-500" 
          style={{ backgroundColor: 'var(--background-primary)', color: 'var(--text-main)' }}>
       
       <div className="max-w-5xl mx-auto">
+        {/* Header Section */}
         <div className="mb-10 text-center">
           <h1 className="text-4xl font-black tracking-tight mb-3">Lab Report <span style={{ color: 'var(--accent)' }}>Compare</span></h1>
           <p style={{ color: 'var(--text-muted)' }}>Upload two reports to track your health trends and progress over time.</p>
         </div>
 
+        {/* Upload Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           {[
             { label: 'Older Report', setter: setFile1, file: file1 },
@@ -115,14 +135,15 @@ export default function ReportCompare() {
         </button>
 
         {error && (
-          <div className="mt-6 p-4 rounded-2xl flex items-center gap-3 text-sm font-medium"
+          <div className="mt-6 p-4 rounded-2xl flex items-center gap-3 text-sm font-medium animate-in fade-in slide-in-from-top-2"
                style={{ backgroundColor: 'var(--semantic-error)15', color: 'var(--semantic-error)' }}>
             <AlertCircle size={18} /> {error}
           </div>
         )}
 
         {result && (
-          <div className="mt-12">
+          <div className="mt-12 animate-in fade-in duration-700">
+            {/* Metadata Bar */}
             <div className="flex items-center justify-between p-6 rounded-3xl border mb-8"
                  style={{ backgroundColor: 'var(--background-island)', borderColor: 'var(--border)' }}>
               <div className="flex items-center gap-4">
@@ -140,6 +161,77 @@ export default function ReportCompare() {
                 {result.comparison.length} Markers Analyzed
               </div>
             </div>
+
+            {/* Tab Navigation */}
+            <div className="flex gap-2 overflow-x-auto pb-4 scrollbar-hide">
+              {tabs.map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className="px-6 py-2.5 rounded-full text-sm font-bold whitespace-nowrap transition-all"
+                  style={{
+                    backgroundColor: activeTab === tab ? 'var(--accent)' : 'var(--background-island)',
+                    color: activeTab === tab ? '#fff' : 'var(--text-main)',
+                    border: `1px solid ${activeTab === tab ? 'var(--accent)' : 'var(--border)'}`
+                  }}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            {/* Comparison Table */}
+            <div className="mt-6 overflow-hidden rounded-3xl border shadow-sm" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--background-secondary)' }}>
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr style={{ backgroundColor: 'var(--background-island)' }}>
+                    <th className="p-5 text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Test Marker</th>
+                    <th className="p-5 text-xs font-black uppercase tracking-widest text-center" style={{ color: 'var(--text-muted)' }}>Previous</th>
+                    <th className="p-5 text-xs font-black uppercase tracking-widest text-center" style={{ color: 'var(--text-muted)' }}>Current</th>
+                    <th className="p-5 text-xs font-black uppercase tracking-widest text-right" style={{ color: 'var(--text-muted)' }}>Variance</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
+                  {filteredTests.map((row) => (
+                    <tr key={row.test} className="hover:bg-black/5 transition-colors group">
+                      <td className="p-5 font-bold flex items-center gap-2">
+                        <div className="w-1.5 h-6 rounded-full" style={{ backgroundColor: STATUS_COLORS[row.status2] }} />
+                        {row.test}
+                      </td>
+                      <td className="p-5 text-center font-medium" style={{ color: STATUS_COLORS[row.status1] }}>
+                        {row.value1}
+                      </td>
+                      <td className="p-5 text-center font-bold" style={{ color: STATUS_COLORS[row.status2] }}>
+                        {row.value2}
+                      </td>
+                      <td className="p-5 text-right font-black" style={deltaStyle(row.delta_pct, row.status2)}>
+                        {row.delta_pct != null ? `${row.delta_pct > 0 ? '+' : ''}${row.delta_pct}%` : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Visual Charts */}
+            {result.charts && (
+              <div className="mt-12 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                {Object.entries(result.charts).map(([cat, img]) => (
+                  <div key={cat} className="p-6 rounded-3xl border shadow-lg overflow-hidden group"
+                       style={{ backgroundColor: 'var(--background-island)', borderColor: 'var(--border)' }}>
+                    <div className="flex items-center gap-2 mb-4">
+                      <Info size={16} style={{ color: 'var(--accent)' }} />
+                      <h4 className="font-black text-sm uppercase tracking-tighter">{cat} Analytics</h4>
+                    </div>
+                    <img
+                      src={`data:image/png;base64,${img}`}
+                      alt={`${cat} trend chart`}
+                      className="w-full rounded-2xl transition-transform group-hover:scale-[1.02]"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
