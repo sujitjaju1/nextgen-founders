@@ -28,12 +28,10 @@ class Settings(BaseSettings):
     BRAIN_TUMOR_MODEL_PATH: str = "app/models/best_densenet_brain_tumor.keras.dir"
     # ECG (Keras .keras file)
     ECG_MODEL_PATH: str = "app/models/best_ecg_model.keras.dir"
-    # TB (single-file Keras model)
-    # The `tb_densenet121_final1.keras` directory in this repo is incomplete
-    # (missing model.weights.h5), so default to the working single-file export.
-    TB_MODEL_PATH: str = "app/models/tb_densenet121_final.keras"
-    TB_SIGMOID_THRESHOLD: float = 0.4
-    TB_POSITIVE_LABEL: str = "Tuberculosis"
+    # TB (Keras .keras file)
+    # Note: TB models in this repo are stored in Keras v3 *directory* format
+    # (config.json + metadata.json + model.weights.h5). Use the real folder name.
+    TB_MODEL_PATH: str = "app/models/tb_densenet121_final1.keras"
 
     # OpenAI
     GEMINI_API_KEY: str | None = None

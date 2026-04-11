@@ -11,15 +11,11 @@ import logging
 import pickle
 import zipfile
 import numpy as np
+import cv2
 import joblib
 import re
 import tempfile
 from PIL import Image
-
-try:
-    import cv2
-except ImportError:
-    cv2 = None
 
 from app.config import settings
 
@@ -67,6 +63,38 @@ THYROCARE_EXPLANATIONS = {
         "solution": "Reduce sugar intake, exercise, eat fiber-rich foods."
     }
 }
+
+THYROCARE_LABEL_ALIASES = {
+    "cholesterol disorder": "High Cholesterol",
+    "high cholesterol disorder": "High Cholesterol",
+    "cholesterol": "High Cholesterol",
+    "iron deficiency anemia": "Iron Deficiency",
+    "vitamin d deficiency disorder": "Vitamin D Deficiency",
+    "vitamin b12 deficiency disorder": "Vitamin B12 Deficiency",
+    "diabetes": "Diabetes Risk",
+    "diabetes risk": "Diabetes Risk",
+}
+
+
+def _resolve_thyrocare_explanation(label: str) -> dict:
+    """Map model label variants to a known explanation entry when possible."""
+    if label in THYROCARE_EXPLANATIONS:
+        return THYROCARE_EXPLANATIONS[label]
+
+    normalized = str(label).strip().lower()
+    alias_key = THYROCARE_LABEL_ALIASES.get(normalized)
+    if alias_key and alias_key in THYROCARE_EXPLANATIONS:
+        return THYROCARE_EXPLANATIONS[alias_key]
+
+    for known_label, explanation in THYROCARE_EXPLANATIONS.items():
+        known_norm = known_label.lower()
+        if known_norm in normalized or normalized in known_norm:
+            return explanation
+
+    return {
+        "reason": "General health imbalance detected.",
+        "solution": "Maintain a balanced diet and consult a doctor.",
+    }
 
 # Class labels – update these to match YOUR training labels
 IMAGE_CLASSES = [
@@ -149,47 +177,6 @@ def _backend_root():
     return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def _resolve_model_path(configured_path: str, fallback_candidates: list[str] | None = None) -> str:
-    """
-    Resolve a configured model path relative to the backend root and optionally
-    fall back to known-good sibling artifacts when the configured export is incomplete.
-    """
-    backend_root = _backend_root()
-    candidates: list[str] = []
-
-    if configured_path:
-        candidates.append(configured_path)
-
-    if fallback_candidates:
-        candidates.extend(fallback_candidates)
-
-    resolved_candidates: list[str] = []
-    for candidate in candidates:
-        resolved = candidate if os.path.isabs(candidate) else os.path.join(backend_root, candidate)
-        if resolved not in resolved_candidates:
-            resolved_candidates.append(resolved)
-
-    for resolved in resolved_candidates:
-        if not os.path.exists(resolved):
-            continue
-
-        if os.path.isdir(resolved):
-            weights_path = os.path.join(resolved, "model.weights.h5")
-            config_path = os.path.join(resolved, "config.json")
-            if os.path.exists(config_path) and os.path.exists(weights_path):
-                return resolved
-
-            logger.warning(
-                "⚠️  Skipping incomplete Keras directory %s (missing config.json or model.weights.h5)",
-                resolved,
-            )
-            continue
-
-        return resolved
-
-    return resolved_candidates[0] if resolved_candidates else configured_path
-
-
 def _load_tb_model_file(tb_path: str):
     """
     Load TB chest-X-ray Keras model.
@@ -242,65 +229,28 @@ def _load_tb_model_file(tb_path: str):
                 last_err = e
                 logger.warning("⚠️  tb_model directory repack+load failed: %s", e)
 
-    # If it's a flat .keras file, we need to rewrite `batch_shape` to `batch_input_shape` 
-    # to fix Keras 3 -> Keras 2 deserialization errors.
-    if not os.path.isdir(tb_path) and tb_path.endswith(".keras"):
-        try:
-            import json
-            import shutil
-            with tempfile.TemporaryDirectory() as tmpdir:
-                with zipfile.ZipFile(tb_path, "r") as zf:
-                    zf.extractall(tmpdir)
-                config_path = os.path.join(tmpdir, "config.json")
-                if os.path.exists(config_path):
-                    with open(config_path, "r", encoding="utf-8") as f:
-                        config_data = f.read()
-                    
-                    # Fix InputLayer deserialization error in Keras 2
-                    config_data = config_data.replace('"batch_shape":', '"batch_input_shape":')
-                    
-                    with open(config_path, "w", encoding="utf-8") as f:
-                        f.write(config_data)
-                        
-                    # Repack
-                    with tempfile.NamedTemporaryFile(suffix=".keras", delete=False) as tfp:
-                        repacked_keras = tfp.name
-                    with zipfile.ZipFile(repacked_keras, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-                        for root, _, files in os.walk(tmpdir):
-                            for file in files:
-                                fpath = os.path.join(root, file)
-                                arcname = os.path.relpath(fpath, tmpdir)
-                                zf.write(fpath, arcname=arcname)
-                    
-                    # Redirect path to the repacked file
-                    tb_path = repacked_keras
-                    logger.info("🔧 Successfully patched config.json batch_shape -> batch_input_shape in TB .keras file.")
-        except Exception as e:
-            logger.warning("⚠️ Failed to patch .keras file: %s", e)
-
     try:
         import tf_keras as keras  # Keras 2 API; pairs with tensorflow>=2.16
-        logger.info("🚀 Attempting to load TB model via tf_keras from %s", tb_path)
+
         model = keras.models.load_model(tb_path, compile=False)
-        logger.info("✅ tb_model successfully loaded via tf_keras (Keras 2) from %s", tb_path)
+        logger.info("✅  tb_model loaded via tf_keras (Keras 2) from %s", tb_path)
         return model
     except ImportError as e:
         last_err = e
-        logger.warning("⚠️ tf_keras not available (%s); falling back to tf.keras for TB", e)
+        logger.warning("tf_keras not available (%s); falling back to tf.keras for TB", e)
     except Exception as e:
         last_err = e
-        logger.warning("⚠️ tb_model tf_keras load failed: %s", e)
+        logger.warning("⚠️  tb_model tf_keras load failed: %s", e)
 
     import tensorflow as tf
-    
-    logger.info("🚀 Attempting to load TB model via tf.keras from %s", tb_path)
+
     for kwargs in (
         {"compile": False, "safe_mode": False},
         {"compile": False},
     ):
         try:
             model = tf.keras.models.load_model(tb_path, **kwargs)
-            logger.info("✅ tb_model successfully loaded via tf.keras %s from %s", kwargs, tb_path)
+            logger.info("✅  tb_model loaded via tf.keras %s from %s", kwargs, tb_path)
             return model
         except TypeError:
             # Older TF: no safe_mode kwarg
@@ -309,98 +259,9 @@ def _load_tb_model_file(tb_path: str):
             raise
         except Exception as e:
             last_err = e
-            logger.warning("⚠️ tb_model tf.keras load failed with %s: %s", kwargs, e)
+            logger.warning("⚠️  tb_model tf.keras load failed with %s: %s", kwargs, e)
 
-    try:
-        model = _load_tb_model_via_manual_rebuild(tb_path)
-        logger.info("✅ tb_model loaded via manual rebuild from %s", tb_path)
-        return model
-    except Exception as e:
-        last_err = e
-        logger.warning("⚠️ tb_model manual rebuild failed: %s", e)
-
-    logger.error("❌ Could not load TB model from %s. Using mock fallback.", tb_path)
     raise RuntimeError(f"Could not load TB model from {tb_path}") from last_err
-
-
-def _load_tb_model_via_manual_rebuild(tb_path: str):
-    """
-    Final fallback for the TB model: rebuild the architecture in code and load
-    the saved weights directly. This avoids Keras 2/3 archive deserialization
-    issues while still using the trained model.
-    """
-    import tensorflow as tf
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        weights_path = None
-
-        if os.path.isdir(tb_path):
-            candidate = os.path.join(tb_path, "model.weights.h5")
-            if os.path.exists(candidate):
-                weights_path = candidate
-        else:
-            with zipfile.ZipFile(tb_path, "r") as zf:
-                zf.extract("model.weights.h5", tmpdir)
-            weights_path = os.path.join(tmpdir, "model.weights.h5")
-
-        if not weights_path or not os.path.exists(weights_path):
-            raise FileNotFoundError(f"model.weights.h5 not found for TB model at {tb_path}")
-
-        augmentation = tf.keras.Sequential(
-            [
-                tf.keras.layers.InputLayer(shape=(224, 224, 3), name="input_layer_2"),
-                tf.keras.layers.RandomFlip(mode="horizontal", name="random_flip"),
-                tf.keras.layers.RandomRotation(
-                    factor=(-0.05, 0.05),
-                    fill_mode="reflect",
-                    fill_value=0.0,
-                    interpolation="bilinear",
-                    name="random_rotation",
-                ),
-                tf.keras.layers.RandomZoom(
-                    height_factor=0.1,
-                    width_factor=None,
-                    fill_mode="reflect",
-                    fill_value=0.0,
-                    interpolation="bilinear",
-                    name="random_zoom",
-                ),
-                tf.keras.layers.RandomTranslation(
-                    height_factor=0.05,
-                    width_factor=0.05,
-                    fill_mode="reflect",
-                    fill_value=0.0,
-                    interpolation="bilinear",
-                    name="random_translation",
-                ),
-            ],
-            name="sequential",
-        )
-
-        densenet = tf.keras.applications.DenseNet121(
-            include_top=False,
-            weights=None,
-            input_shape=(224, 224, 3),
-            name="densenet121",
-        )
-
-        model = tf.keras.Sequential(
-            [
-                tf.keras.layers.InputLayer(shape=(224, 224, 3), name="input_layer_1"),
-                augmentation,
-                tf.keras.layers.Rescaling(1.0 / 255.0, name="rescaling"),
-                densenet,
-                tf.keras.layers.GlobalAveragePooling2D(name="global_average_pooling2d"),
-                tf.keras.layers.BatchNormalization(name="batch_normalization"),
-                tf.keras.layers.Dense(128, activation="relu", name="dense"),
-                tf.keras.layers.Dropout(0.5, name="dropout"),
-                tf.keras.layers.Dense(1, activation="sigmoid", name="dense_1"),
-            ],
-            name="sequential_1",
-        )
-
-        model.load_weights(weights_path)
-        return model
 
 
 def load_models():
@@ -455,15 +316,9 @@ def load_models():
         logger.warning(f"⚠️  ecg_model not found at {ecg_path} – using mock")
 
     # TB model (Keras .keras file)
-    tb_path = _resolve_model_path(
-        settings.TB_MODEL_PATH,
-        fallback_candidates=[
-            "app/models/tb_densenet121_final.keras",
-            "app/models/tb_densenet121_fixed.keras",
-            "app/models/tb_densenet121_final.keras.dir",
-            "app/models/tb_densenet121_final1.keras",
-        ],
-    )
+    tb_path = settings.TB_MODEL_PATH
+    if not os.path.isabs(tb_path):
+        tb_path = os.path.join(_backend_root(), tb_path)
     if os.path.exists(tb_path):
         try:
             _tb_model = _load_tb_model_file(tb_path)
@@ -623,7 +478,6 @@ def predict_tb(file_bytes: bytes) -> dict:
     from app.services.tb_service import predict_and_localize_from_bytes
 
     if _tb_model is None:
-        logger.warning("⚠️ _tb_model is None. Returning mock prediction. Check model path and load logs.")
         pred = "Tuberculosis"
         conf = 0.76
         return {
@@ -636,44 +490,22 @@ def predict_tb(file_bytes: bytes) -> dict:
         }
 
     try:
-        logger.info("🔍 Running predict_and_localize_from_bytes for TB model...")
-        result_img, label, confidence, all_scores, bbox, raw_tb_probability = predict_and_localize_from_bytes(
+        result_img, label, confidence, all_scores, bbox = predict_and_localize_from_bytes(
             _tb_model, file_bytes
         )
-        logger.info(f"✅ Prediction generated: {label} ({confidence*100:.2f}%)")
-        
-        # Ensure result_img base64 is generated properly
-        if cv2 is None:
-            logger.warning("⚠️ OpenCV is not installed, skipping TB heatmap encoding.")
-            b64 = None
-        elif result_img is not None:
-            success, buf = cv2.imencode(".png", result_img)
-            if success:
-                b64 = base64.b64encode(buf.tobytes()).decode("utf-8")
-                logger.info("✅ Heatmap successfully encoded to base64.")
-            else:
-                logger.error("❌ cv2.imencode failed to encode image.")
-                b64 = None
-        else:
-            logger.warning("⚠️ result_img is None, cannot encode base64.")
-            b64 = None
-
+        _, buf = cv2.imencode(".png", result_img)
+        b64 = base64.b64encode(buf.tobytes()).decode("utf-8")
         return {
             "prediction": label,
             "confidence": round(confidence, 4),
             "confidence_percent": round(confidence * 100, 2),
             "all_scores": all_scores,
-            "raw_tb_probability": (
-                round(raw_tb_probability, 4) if raw_tb_probability is not None else None
-            ),
-            "tb_threshold": round(settings.TB_SIGMOID_THRESHOLD, 4),
-            "tb_positive_label": settings.TB_POSITIVE_LABEL,
             "result_image_base64": b64,
             "bbox": list(bbox) if bbox else None,  # [x, y, w, h] in original image pixels
             "mock": False,
         }
     except Exception as e:
-        logger.error(f"❌ TB inference wrapper error: {e}", exc_info=True)
+        logger.error(f"TB inference error: {e}")
         return {
             "prediction": "Error",
             "confidence": 0,
@@ -888,18 +720,12 @@ def predict_lab_thyrocare_from_bytes(file_bytes: bytes) -> dict:
 
         results: list[dict] = []
         for label in predicted_labels:
-            if label in THYROCARE_EXPLANATIONS:
-                results.append({
-                    "condition": label,
-                    "reason": THYROCARE_EXPLANATIONS[label]["reason"],
-                    "solution": THYROCARE_EXPLANATIONS[label]["solution"],
-                })
-            else:
-                results.append({
-                    "condition": label,
-                    "reason": "General health imbalance detected.",
-                    "solution": "Maintain a balanced diet and consult a doctor.",
-                })
+            explanation_data = _resolve_thyrocare_explanation(label)
+            results.append({
+                "condition": label,
+                "reason": explanation_data["reason"],
+                "solution": explanation_data["solution"],
+            })
 
         top_condition = results[0]["condition"] if results else "No Condition Detected"
         explanation = ""
@@ -941,8 +767,6 @@ def predict_brain_tumor(file_bytes: bytes) -> dict:
         result_img, label, confidence, all_scores = predict_and_localize_from_bytes(
             _brain_tumor_model, file_bytes
         )
-        if cv2 is None:
-            raise RuntimeError("OpenCV is not installed, cannot encode Grad-CAM image")
         _, buf = cv2.imencode(".png", result_img)
         b64 = base64.b64encode(buf.tobytes()).decode("utf-8")
         return {
