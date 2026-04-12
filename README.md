@@ -1,296 +1,257 @@
-# 🏥 MedicalAI Platform
+# NextGen Founders - Medical AI Platform
 
-> A full-stack, production-ready Medical AI platform for image classification, symptom prediction, lab report analysis, AI chatbot, and appointment booking.
+A full-stack healthcare platform combining AI-assisted diagnostics, medical chat, report comparison, and appointment workflows.
 
-## 📁 Complete Folder Structure
+## What this project includes
 
-```
+- FastAPI backend
+- JWT authentication
+- Image, symptom, lab, brain tumor, ECG, and TB prediction APIs
+- Translation API
+- PDF lab report comparison API
+- Appointment booking and appointment history APIs
+- React + Vite frontend with protected routes, diagnostics UI, chatbot, report compare, pharmacy/cart, and doctor dashboard UI
+- PostgreSQL for core relational data
+- MongoDB for AI result storage workflows
+
+## Repository structure
+
+```text
 NextGen_Founders/
-├── backend/
-│   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py            # FastAPI app + startup events
-│   │   ├── config.py          # Pydantic Settings (reads .env)
-│   │   ├── database.py        # PostgreSQL (SQLAlchemy) + MongoDB (Motor)
-│   │   ├── models/
-│   │   │   ├── user.py        # User ORM model
-│   │   │   └── appointment.py # Appointment ORM model
-│   │   ├── schemas/
-│   │   │   ├── auth.py        # Register/Login/Token schemas
-│   │   │   └── appointment.py # Appointment schemas
-│   │   ├── routers/
-│   │   │   ├── auth.py        # POST /register, POST /login
-│   │   │   ├── predict.py     # POST /predict-image|symptom|lab
-│   │   │   ├── chatbot.py     # POST /chatbot
-│   │   │   └── appointment.py # POST /book-appointment, GET /appointments
-│   │   └── services/
-│   │       ├── ml_models.py   # Load & infer all 3 models
-│   │       ├── auth_service.py
-│   │       └── chatbot_service.py
-│   ├── models/                # 👈 Place your .h5/.pkl files HERE
-│   ├── requirements.txt
-│   ├── Dockerfile
-│   └── .env.example
-├── frontend/
-│   ├── src/
-│   │   ├── api/axios.js
-│   │   ├── context/AuthContext.jsx
-│   │   ├── components/
-│   │   │   ├── Navbar.jsx
-│   │   │   ├── ProtectedRoute.jsx
-│   │   │   └── ResultCard.jsx
-│   │   └── pages/
-│   │       ├── Login.jsx / Register.jsx
-│   │       ├── Dashboard.jsx
-│   │       ├── ImageUpload.jsx
-│   │       ├── SymptomForm.jsx
-│   │       ├── LabUpload.jsx
-│   │       ├── AIResult.jsx
-│   │       ├── Chatbot.jsx
-│   │       └── Appointment.jsx
-│   ├── package.json
-│   ├── vite.config.js
-│   ├── tailwind.config.js
-│   ├── Dockerfile
-│   └── .env.example
-├── docker-compose.yml
-└── README.md
+|- backend/
+|  |- app/
+|  |  |- main.py
+|  |  |- config.py
+|  |  |- database.py
+|  |  |- routers/
+|  |  |- models/
+|  |  |- schemas/
+|  |  \- services/
+|  |- requirements.txt
+|  |- Dockerfile
+|  \- run.ps1
+|- frontend/
+|  |- src/
+|  |- package.json
+|  |- vite.config.js
+|  \- Dockerfile
+|- aarogya_ai_integration/
+|- docs/
+|- models/
+|- docker-compose.yml
+\- README.md
 ```
 
----
-
-## 🔑 Step 1 – Place Your Model Files
-
-Copy your 3 trained model files into `backend/models/`:
-
-```
-backend/models/
-├── image_model.h5
-├── symptom_model.pkl
-└── lab_model.pkl
-```
-
-> The backend loads these automatically at startup. If a file is missing, the endpoint returns a clearly labelled **mock** response so the rest of the app still works.
-
----
-
-## ⚙️ Step 2 – Configure Environment Variables
-
-```bash
-# Backend
-cp backend/.env.example backend/.env
-# Edit backend/.env and set:
-#   DATABASE_URL, MONGO_URL, SECRET_KEY, OPENAI_API_KEY (optional)
-
-# Frontend
-cp frontend/.env.example frontend/.env
-# VITE_API_URL defaults to /api which is proxied through Vite dev server
-```
-
----
-
-## 🚀 Local Development (without Docker)
-
-### Prerequisites
-- Python 3.11+
-- Node.js 20+
-- PostgreSQL 15 running locally
-- MongoDB 7 running locally
+## Current architecture
 
 ### Backend
 
-```bash
+- Framework: FastAPI
+- Entry point: backend/app/main.py
+- Databases: PostgreSQL (SQLAlchemy async) and MongoDB (Motor async)
+- Auth: JWT token generation and verification with HTTP Bearer protected routes
+- Model loading: AI models are loaded once at startup via app.services.ml_models.load_models()
+
+### Frontend
+
+- Framework: React 18 + Vite
+- API client: frontend/src/api/axios.js
+- JWT is attached automatically if medai_token exists in localStorage
+- Route protection is handled in frontend/src/components/ProtectedRoute.jsx
+
+## Prerequisites
+
+- Python 3.11+
+- Node.js 20+
+- PostgreSQL 15+
+- MongoDB 7+
+- Optional: Docker Desktop (recommended for easiest DB/service setup)
+
+## Quick start (local development)
+
+### 1) Backend setup
+
+From project root:
+
+```powershell
 cd backend
 
-# Create virtual environment
+# If venv does not exist
 python -m venv venv
-venv\Scripts\activate          # Windows
-# source venv/bin/activate     # macOS/Linux
+
+# Activate
+.\venv\Scripts\Activate.ps1
 
 # Install dependencies
 pip install -r requirements.txt
 
-# Start the API server
-uvicorn app.main:app --reload --port 8000
+# Start backend
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-API docs available at → **http://localhost:8000/docs**
+Alternative starter script:
 
-### Frontend
+```powershell
+cd backend
+powershell -ExecutionPolicy Bypass -File .\run.ps1
+```
 
-```bash
+Backend docs:
+
+- Swagger: http://localhost:8000/docs
+- ReDoc: http://localhost:8000/redoc
+
+### 2) Frontend setup
+
+```powershell
 cd frontend
-
 npm install
 npm run dev
 ```
 
-App available at → **http://localhost:5173**
+Frontend URL:
 
----
+- http://localhost:5173
 
-## 🐳 Docker (Recommended – Full Stack with One Command)
+Important local note:
 
-```bash
-# 1. Clone / navigate to project root
-cd NextGen_Founders
+- frontend/vite.config.js currently proxies /api to http://backend:8000 (docker service name).
+- For non-Docker local runs, change target to http://localhost:8000.
 
-# 2. Copy and edit env file
-cp backend/.env.example backend/.env
+## Docker setup (full stack)
 
-# 3. Place model files in backend/models/
+From project root:
 
-# 4. Build and start all services
+```powershell
 docker compose up --build
-
-# Services started:
-# • PostgreSQL  → localhost:5432
-# • MongoDB     → localhost:27017
-# • FastAPI API → http://localhost:8000
-# • React App   → http://localhost:3000
 ```
 
-To stop: `docker compose down`
-To stop and delete data volumes: `docker compose down -v`
+Services:
 
----
+- Frontend dev server: http://localhost:5173
+- FastAPI backend: http://localhost:8000
+- PostgreSQL: localhost:5432
+- MongoDB: localhost:27017
 
-## 🔌 Complete API Reference
+Notes:
+
+- docker-compose mounts ./models to /app/models in backend container (read-only)
+- Backend code is mounted for live reload
+
+## Environment configuration
+
+Primary backend configuration lives in:
+
+- backend/.env
+- backend/.env.example
+
+Key environment values:
+
+- APP_NAME
+- DEBUG
+- DATABASE_URL
+- MONGO_URL
+- MONGO_DB
+- SECRET_KEY
+- ALGORITHM
+- ACCESS_TOKEN_EXPIRE_MINUTES
+- IMAGE_MODEL_PATH
+- SYMPTOM_MODEL_PATH
+- LAB_MODEL_PATH
+- BRAIN_TUMOR_MODEL_PATH
+- ECG_MODEL_PATH
+- TB_MODEL_PATH
+- GEMINI_API_KEY
+- ALLOWED_ORIGINS
+
+## API reference (verified from source)
+
+### Health
+
+- GET /
+
+Returns basic service status.
 
 ### Authentication
 
-| Method | Endpoint | Body | Description |
-|--------|----------|------|-------------|
-| POST | `/register` | `{name, email, password}` | Create account |
-| POST | `/login` | `{email, password}` | Get JWT token |
+- POST /register
+- POST /login
 
-### AI Predictions (JWT required)
+### Predictions
 
-| Method | Endpoint | Body | Description |
-|--------|----------|------|-------------|
-| POST | `/predict-image` | `multipart/form-data: file` | X-ray/CT/MRI classification |
-| POST | `/predict-symptom` | `{"symptoms": ["fever","cough"]}` | Disease prediction |
-| POST | `/predict-lab` | `multipart/form-data: file` | Lab report classification |
+- POST /predict-image
+- POST /predict-symptom
+- POST /predict-lab
+- POST /predict-brain-tumor
+- POST /predict-ecg
+- POST /predict-tb
 
-### Chatbot (JWT required)
+Notes:
 
-| Method | Endpoint | Body | Description |
-|--------|----------|------|-------------|
-| POST | `/chatbot` | `{message, history:[]}` | Medical AI chat |
+- File size limit is 10 MB in prediction endpoints
+- Allowed image types: JPEG, PNG, WEBP, BMP
+- /predict-lab also accepts PDF
 
-### Appointments (JWT required)
+### Chatbot (protected)
 
-| Method | Endpoint | Body | Description |
-|--------|----------|------|-------------|
-| POST | `/book-appointment` | `{doctor_name, specialty, appointment_date, appointment_time, reason?}` | Book appointment |
-| GET | `/appointments` | - | Get my appointments |
+- POST /chatbot
 
----
+Requires Bearer token.
 
-## 🔄 Full API Flow Example
+### Appointments (protected)
 
-```
-Frontend ImageUpload.jsx
-    │
-    │  FormData { file: image.jpg }
-    │  Header: Authorization: Bearer <JWT>
-    ▼
-POST /predict-image
-    │
-    ├── auth_service.get_current_user() → verify JWT → load User from PostgreSQL
-    ├── file_bytes = await file.read()
-    ├── ml_models.predict_image(file_bytes)
-    │       └── TF Keras: _image_model.predict(preprocessed_array)
-    │           └── softmax scores → top class + confidence
-    ├── MongoDB: ai_results.image_results.insert_one({ user_id, timestamp, ...result })
-    └── Response: { prediction, confidence, all_scores, mock, filename }
-    │
-    ▼
-ResultCard.jsx renders confidence bar + class breakdown
-```
+- POST /book-appointment
+- GET /appointments
 
----
+Requires Bearer token.
 
-## 🤖 How Models Are Loaded
+### Translation
 
-Loading happens **once at startup** in `backend/app/services/ml_models.py`:
+- POST /translate
 
-```python
-# image_model.h5 → TensorFlow / Keras
-import tensorflow as tf
-_image_model = tf.keras.models.load_model("models/image_model.h5")
+Uses MyMemory provider with deep-translator fallback.
 
-# symptom_model.pkl + lab_model.pkl → scikit-learn / joblib
-import joblib
-_symptom_model = joblib.load("models/symptom_model.pkl")
-_lab_model     = joblib.load("models/lab_model.pkl")
-```
+### Report comparison
 
-Models are stored in module-level singletons (`_image_model`, `_symptom_model`, `_lab_model`) — loaded once, reused for every request.
+- POST /api/compare-reports
 
-> **Important**: The `SYMPTOM_FEATURES` list in `ml_models.py` **must match** the feature order your `symptom_model.pkl` was trained on. Update it if needed.
+Accepts 2 PDF files: report1 and report2.
 
----
+## Data layer notes
 
-## 🌐 Production Deployment
+- PostgreSQL tables are initialized at backend startup via Base.metadata.create_all
+- MongoDB connection is initialized at startup and closed on shutdown
+- Model files can be loaded from backend/models and backend/app/models
 
-### Option A – Render.com (Free Tier)
+## Known implementation status
 
-1. Push `backend/` to a GitHub repo
-2. New Web Service → Python → Build: `pip install -r requirements.txt` → Start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-3. Add all environment variables in Render dashboard
-4. Use Render PostgreSQL and MongoDB Atlas for databases
-5. Deploy `frontend/` as a Static Site → Build: `npm run build` → Publish: `dist/`
+- Appointment frontend currently uses static doctor cards and map data in frontend/src/pages/Appointment.jsx
+- Booking API expects doctor_id to exist in database, so seeded doctor data is needed for successful real booking
+- Report comparison UI posts directly to http://localhost:8000/api/compare-reports instead of axios /api proxy
 
-### Option B – AWS (EC2 + Docker)
+## Troubleshooting
 
-```bash
-# SSH into your EC2 instance
-ssh -i key.pem ec2-user@<your-ec2-ip>
+- ModuleNotFoundError for backend packages: ensure backend venv is activated and pip install -r requirements.txt completed
+- Login/register fails with DB errors: confirm PostgreSQL is running and DATABASE_URL is correct
+- 401 from protected endpoints: verify medai_token exists and is valid
+- Frontend API requests fail locally: update frontend/vite.config.js proxy target from http://backend:8000 to http://localhost:8000
+- Prediction endpoints return mock-like responses: confirm model files exist at configured model paths
+- Compare reports fails with CORS/network issues: confirm backend is running at localhost:8000 (current component uses direct URL)
 
-# Install Docker
-sudo yum install docker -y
-sudo service docker start
-sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-sudo chmod +x /usr/local/bin/docker-compose
+## Helpful docs in this repo
 
-# Upload project and models
-scp -i key.pem -r ./NextGen_Founders ec2-user@<ec2-ip>:~/
+- DATABASE_SETUP.md
+- QUICK_DB_SETUP.md
+- APPOINTMENT_ROADMAP.md
+- CHANGES_SUMMARY.md
 
-# Run
-cd NextGen_Founders
-docker-compose up --build -d
-```
+## Tech stack
 
-Open Security Group ports: 8000 (API), 3000 (frontend).
+- Backend: FastAPI, SQLAlchemy, Motor, Pydantic, TensorFlow, scikit-learn
+- Frontend: React, Vite, Tailwind, Framer Motion, Axios
+- Databases: PostgreSQL, MongoDB
+- Containerization: Docker, Docker Compose
 
----
+## License and safety note
 
-## ❌ Common Errors & Fixes
-
-| Error | Cause | Fix |
-|-------|-------|-----|
-| `ModuleNotFoundError: tensorflow` | TF not installed | `pip install tensorflow==2.15.0` |
-| `OSError: image_model.h5 not found` | Wrong model path | Move file to `backend/models/` or update `IMAGE_MODEL_PATH` in `.env` |
-| `asyncpg.exceptions.ConnectionDoesNotExistError` | PostgreSQL not running | Start Postgres or check `DATABASE_URL` in `.env` |
-| `401 Unauthorized` on API calls | Missing/expired JWT | Re-login to get a fresh token |
-| `CORS error` in browser | Frontend URL not in ALLOWED_ORIGINS | Add your frontend URL to `ALLOWED_ORIGINS` in `.env` |
-| `Cannot find module 'lucide-react'` | deps not installed | `cd frontend && npm install` |
-| `invalid JSON body` on `/predict-symptom` | Wrong request format | Send `{"symptoms": ["fever","cough"]}` not a plain array |
-| `413 Request Entity Too Large` | File > 10 MB | Resize image or increase `MAX_FILE_SIZE` in `predict.py` |
-| `symptom_model result is wrong` | Feature order mismatch | Update `SYMPTOM_FEATURES` list in `ml_models.py` to match training order |
-
----
-
-## 🏆 Hackathon Demo Checklist
-
-- [ ] Copy model files to `backend/models/`
-- [ ] Set environment variables in `backend/.env`
-- [ ] `docker compose up --build`
-- [ ] Register a demo account at http://localhost:3000/register
-- [ ] Demo each AI feature: Image → Symptoms → Lab → Chatbot → Appointment
-- [ ] Show live API docs at http://localhost:8000/docs
-
----
-
-*Built with ❤️ for NextGen Founders Hackathon*
+This project is intended for educational and prototyping purposes. AI outputs are supportive and should not be used as a substitute for licensed medical diagnosis.
