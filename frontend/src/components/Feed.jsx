@@ -116,10 +116,10 @@ export default function Feed() {
             </button>
           </div>
 
-          <button className="flex items-center gap-3 px-8 py-4 rounded-full text-white font-black text-lg shadow-2xl transition-all hover:scale-105 active:scale-95" 
+          {/* <button className="flex items-center gap-3 px-8 py-4 rounded-full text-white font-black text-lg shadow-2xl transition-all hover:scale-105 active:scale-95" 
                   style={{ backgroundColor: colors.accent }}>
             <Plus size={24} /> Create Update
-          </button>
+          </button> */}
         </div>
 
         {/* News Grid */}
