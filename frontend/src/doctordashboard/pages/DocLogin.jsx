@@ -4,7 +4,21 @@ import api from '../../api/axios'
 import toast from 'react-hot-toast'
 import styles from '../../style/styles.json'
 import { applyTheme } from '../../utils/themeHelper'
-import { Mail, Lock, Eye, EyeOff, Loader2, ArrowRight, Stethoscope, User } from 'lucide-react'
+import { Mail, Lock, Eye, EyeOff, Loader2, ArrowRight, Stethoscope, User, Briefcase, DollarSign, MapPin } from 'lucide-react'
+
+const SPECIALIZATIONS = [
+    'General',
+    'Cardiologist',
+    'Neurologist',
+    'Dermatologist',
+    'Pediatrician',
+    'Orthopedic',
+    'Psychiatrist',
+    'ENT',
+    'Urologist',
+    'Gynecologist',
+    'Other'
+]
 
 export default function DoctorAuth() {
     const navigate = useNavigate()
@@ -17,7 +31,11 @@ export default function DoctorAuth() {
         name: '',
         email: '',
         password: '',
-        confirm: ''
+        confirm: '',
+        specialization: '',
+        experience_years: '',
+        fees_per_session: '',
+        clinic_address: ''
     })
 
     // ✅ APPLY THEME & SYNC
@@ -44,21 +62,58 @@ export default function DoctorAuth() {
                 })
 
                 localStorage.setItem("doctor", JSON.stringify(data))
+                localStorage.setItem("medai_token", data.access_token)
+                localStorage.setItem("medai_user", JSON.stringify({
+                    id: data.user_id,
+                    name: data.name,
+                    email: data.email
+                }))
                 toast.success("Welcome Doctor 🩺")
                 navigate('/doctor/dashboard')
             } else {
+                // Validation for register
                 if (form.password !== form.confirm) {
                     throw new Error("Passwords do not match")
+                }
+
+                if (!form.specialization) {
+                    throw new Error("Please select a specialization")
+                }
+
+                if (!form.experience_years || parseInt(form.experience_years) < 0) {
+                    throw new Error("Please enter valid experience years")
+                }
+
+                if (!form.fees_per_session || parseInt(form.fees_per_session) <= 0) {
+                    throw new Error("Please enter valid session fees")
+                }
+
+                if (!form.clinic_address.trim()) {
+                    throw new Error("Please enter clinic address")
                 }
 
                 await api.post('/doctor/register', {
                     name: form.name,
                     email: form.email,
-                    password: form.password
+                    password: form.password,
+                    specialization: form.specialization,
+                    experience_years: parseInt(form.experience_years),
+                    fees_per_session: parseInt(form.fees_per_session),
+                    clinic_address: form.clinic_address
                 })
 
                 toast.success("Account created. Now login 😏")
                 set_is_login(true)
+                set_form({
+                    name: '',
+                    email: '',
+                    password: '',
+                    confirm: '',
+                    specialization: '',
+                    experience_years: '',
+                    fees_per_session: '',
+                    clinic_address: ''
+                })
             }
         } catch (err) {
             toast.error(err.response?.data?.detail || err.message || "Error")
@@ -179,6 +234,68 @@ export default function DoctorAuth() {
                                     className={input_classes}
                                 />
                             </div>
+                        )}
+
+                        {/* Doctor-Specific Fields */}
+                        {!is_login && (
+                            <>
+                                {/* Specialization */}
+                                <div className="relative">
+                                    <Stethoscope className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                                    <select
+                                        required
+                                        value={form.specialization}
+                                        onChange={(e) => set_form({ ...form, specialization: e.target.value })}
+                                        className={input_classes}
+                                    >
+                                        <option value="">Select Specialization</option>
+                                        {SPECIALIZATIONS.map(spec => (
+                                            <option key={spec} value={spec}>{spec}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                {/* Experience Years */}
+                                <div className="relative">
+                                    <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                                    <input
+                                        type="number"
+                                        required
+                                        min="0"
+                                        placeholder="Experience (years)"
+                                        value={form.experience_years}
+                                        onChange={(e) => set_form({ ...form, experience_years: e.target.value })}
+                                        className={input_classes}
+                                    />
+                                </div>
+
+                                {/* Session Fees */}
+                                <div className="relative">
+                                    <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                                    <input
+                                        type="number"
+                                        required
+                                        min="1"
+                                        placeholder="Session Fees (₹)"
+                                        value={form.fees_per_session}
+                                        onChange={(e) => set_form({ ...form, fees_per_session: e.target.value })}
+                                        className={input_classes}
+                                    />
+                                </div>
+
+                                {/* Clinic Address */}
+                                <div className="relative">
+                                    <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+                                    <input
+                                        type="text"
+                                        required
+                                        placeholder="Clinic Address"
+                                        value={form.clinic_address}
+                                        onChange={(e) => set_form({ ...form, clinic_address: e.target.value })}
+                                        className={input_classes}
+                                    />
+                                </div>
+                            </>
                         )}
 
                         {/* Submit Button */}

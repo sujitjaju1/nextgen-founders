@@ -225,8 +225,10 @@ Accepts 2 PDF files: report1 and report2.
 
 ## Known implementation status
 
-- Appointment frontend currently uses static doctor cards and map data in frontend/src/pages/Appointment.jsx
+- Appointment frontend now loads live doctor profiles from `/doctor/list`
 - Booking API expects doctor_id to exist in database, so seeded doctor data is needed for successful real booking
+- Use `backend/seed_doctors.py` to delete existing doctor users and add three new seeded doctors
+- Run `python backend/seed_doctors.py` from the repository root to seed the sample doctors
 - Report comparison UI posts directly to http://localhost:8000/api/compare-reports instead of axios /api proxy
 
 ## Troubleshooting

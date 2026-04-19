@@ -9,6 +9,11 @@ class AppointmentCreate(BaseModel):
     reason: Optional[str] = None
 
 
+class AppointmentUpdate(BaseModel):
+    status: str  # pending | confirmed | completed | cancelled | rejected
+    notes_from_doctor: Optional[str] = None
+
+
 class AppointmentOut(BaseModel):
     id: int
     user_id: int
@@ -18,6 +23,7 @@ class AppointmentOut(BaseModel):
     appointment_time: str
     reason: Optional[str]
     status: str
+    notes_from_doctor: Optional[str]
 
     class Config:
         from_attributes = True

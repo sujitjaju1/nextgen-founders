@@ -15,6 +15,7 @@ import LabUpload from './pages/LabUpload'
 import AIResult from './pages/AIResult'
 import Chatbot from './pages/Chatbot'
 import Appointment from './pages/Appointment'
+import Ratings from './pages/Ratings'
 import BrainTumor from './pages/BrainTumor'
 import Home from './pages/Home'
 import ECGUpload from './pages/ECGUpload'
@@ -131,9 +132,10 @@ function Layout() {
                 {/* Services */}
                 <Route path="/chatbot" element={<ProtectedRoute><Chatbot /></ProtectedRoute>} />
                 <Route path="/appointment" element={<ProtectedRoute><Appointment /></ProtectedRoute>} />
+                <Route path="/ratings" element={<ProtectedRoute><Ratings /></ProtectedRoute>} />
 
                 {/* Doctor Dashboard */}
-                <Route path="/doctor/*" element={<ProtectedRoute><App1 /></ProtectedRoute>} />
+                <Route path="/doctor/*" element={<App1 />} />
 
                 {/* Fallback */}
                 <Route path="*" element={<Navigate to="/" replace />} />

@@ -10,7 +10,7 @@ class Appointment(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=False, index=True)
     appointment_date = Column(Date, nullable=False)  # YYYY-MM-DD
-    appointment_time = Column(String(5), nullable=False)  # HH:MM format
+    appointment_time = Column(String(20), nullable=False)  # e.g. 10:00 AM
     duration_minutes = Column(Integer, default=30)
     reason = Column(Text, nullable=True)
     status = Column(String(30), default="pending")  # pending | confirmed | completed | cancelled

@@ -52,10 +52,18 @@ export function AuthProvider({ children }) {
 
     }, [])
 
+    const updateUser = useCallback((updates) => {
+        setUser((current) => {
+            const updated = { ...current, ...updates }
+            localStorage.setItem('medai_user', JSON.stringify(updated))
+            return updated
+        })
+    }, [])
+
     const isAuthenticated = user && user.id !== "guest";
 
     return (
-        <AuthContext.Provider value={{ user, login, logout, isAuthenticated }}>
+        <AuthContext.Provider value={{ user, login, logout, updateUser, isAuthenticated }}>
             {children}
         </AuthContext.Provider>
     )

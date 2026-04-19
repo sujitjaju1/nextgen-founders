@@ -1,22 +1,20 @@
 import React, { useState, useEffect } from "react";
 import { 
   Star, MessageSquare, Send, CheckCircle, 
-  TrendingUp, Users, Award, BarChart3, PieChart, ArrowLeft
+  TrendingUp, Users, Award, BarChart3, PieChart, ArrowLeft, Loader2
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "../../style/styles.json";
 import { applyTheme } from "../../utils/themeHelper";
+import api from "../../api/axios";
+import toast from "react-hot-toast";
 
 export default function PatientReviews() {
-  const [reviews, set_reviews] = useState([
-    { id: 1, name: "Sneha Rao", rating: 5, date: "2 days ago", comment: "Dr. Mohit is extremely patient. He explained the diagnosis very clearly. Highly recommended!", replied: false, reply_text: "" },
-    { id: 2, name: "Amit Patel", rating: 4, date: "1 week ago", comment: "Great experience, although the waiting time was a bit long. Treatment was effective.", replied: true, reply_text: "Thank you for the feedback, Amit! We are working on reducing wait times." },
-    { id: 3, name: "Vikram Singh", rating: 5, date: "2 weeks ago", comment: "The best neurologist in Pune. The AI diagnostic tools used are impressive.", replied: false, reply_text: "" },
-    { id: 4, name: "Priya Dhar", rating: 3, date: "1 month ago", comment: "Consultation was good but the clinic was too crowded during evening hours.", replied: false, reply_text: "" }
-  ]);
-
+  const [reviews, set_reviews] = useState([]);
   const [selected_review, set_selected_review] = useState(null);
   const [temp_reply, set_temp_reply] = useState("");
+  const [loading, set_loading] = useState(true);
+  const [doctor, set_doctor] = useState(null);
 
   const [is_dark] = useState(() => {
     return localStorage.getItem("theme") === "dark" || 
@@ -28,6 +26,52 @@ export default function PatientReviews() {
     applyTheme(themeData);
   }, [is_dark]);
 
+  useEffect(() => {
+    loadReviews();
+  }, []);
+
+  const loadReviews = async () => {
+    try {
+      set_loading(true);
+      const doctorData = JSON.parse(localStorage.getItem("doctor") || "{}");
+      
+      if (!doctorData.doctor_id) {
+        toast.error("Doctor profile not found");
+        return;
+      }
+
+      set_doctor(doctorData);
+      
+      const response = await api.get(`/reviews/doctor/${doctorData.doctor_id}`);
+      const reviewsData = response.data || [];
+      
+      // Map API reviews to component format
+      const formattedReviews = reviewsData.map(r => ({
+        id: r.id,
+        doctor_id: r.doctor_id,
+        user_id: r.user_id,
+        rating: r.rating,
+        date: new Date(r.created_at).toLocaleDateString(),
+        comment: r.comment,
+        replied: false,
+        reply_text: "",
+        created_at: r.created_at
+      }));
+      
+      set_reviews(formattedReviews);
+    } catch (error) {
+      console.error("Error loading reviews:", error);
+      toast.error("Failed to load reviews. Using demo data.");
+      // Fallback to demo data
+      set_reviews([
+        { id: 1, name: "Sneha Rao", rating: 5, date: "2 days ago", comment: "Very patient doctor. Explained everything clearly.", replied: false, reply_text: "" },
+        { id: 2, name: "Amit Patel", rating: 4, date: "1 week ago", comment: "Great experience, waiting time was long.", replied: false, reply_text: "" },
+      ]);
+    } finally {
+      set_loading(false);
+    }
+  };
+
   const handle_send_reply = () => {
     if (!temp_reply.trim()) return;
     const updated = reviews.map(r => 
@@ -36,15 +80,31 @@ export default function PatientReviews() {
     set_reviews(updated);
     set_selected_review({ ...selected_review, replied: true, reply_text: temp_reply });
     set_temp_reply("");
+    toast.success("Reply sent");
   };
 
   const rating_stats = [
-    { stars: 5, count: 850, color: "#10b981" },
-    { stars: 4, count: 280, color: "#34d399" },
-    { stars: 3, count: 110, color: "#fbbf24" },
-    { stars: 2, count: 34, color: "#f87171" },
-    { stars: 1, count: 10, color: "#ef4444" },
+    { stars: 5, count: reviews.filter(r => r.rating === 5).length, color: "#10b981" },
+    { stars: 4, count: reviews.filter(r => r.rating === 4).length, color: "#34d399" },
+    { stars: 3, count: reviews.filter(r => r.rating === 3).length, color: "#fbbf24" },
+    { stars: 2, count: reviews.filter(r => r.rating === 2).length, color: "#f87171" },
+    { stars: 1, count: reviews.filter(r => r.rating === 1).length, color: "#ef4444" },
   ];
+
+  const avg_rating = reviews.length > 0 
+    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+    : 0;
+
+  if (loading) {
+    return (
+      <div className="min-h-screen pt-24 pb-12 px-4 flex items-center justify-center bg-[var(--background-primary)] text-[var(--text-main)]">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="w-10 h-10 text-[var(--text-accent)] animate-spin" />
+          <p className="text-sm font-bold">Loading reviews...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen pt-24 pb-12 px-4 md:px-8 lg:px-12 transition-colors duration-700 bg-[var(--background-primary)] text-[var(--text-main)]">
@@ -54,15 +114,19 @@ export default function PatientReviews() {
         {/* 🔹 Top Stats Bar */}
         <header className="mb-8 grid grid-cols-2 md:grid-cols-4 gap-4 p-6 rounded-[2.5rem] border border-[var(--border)] backdrop-blur-md bg-[var(--background-island)] bg-opacity-80">
           <div className="flex items-center gap-4 px-4 border-r border-[var(--border)] border-opacity-40">
-            <div className="text-4xl font-black text-[var(--accent)]">4.8</div>
+            <div className="text-4xl font-black text-[var(--accent)]">{avg_rating}</div>
             <div>
-                <div className="flex text-amber-400"><Star size={12} fill="currentColor" /><Star size={12} fill="currentColor" /><Star size={12} fill="currentColor" /><Star size={12} fill="currentColor" /><Star size={12} fill="currentColor" /></div>
+                <div className="flex text-amber-400">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} size={12} fill={i < Math.round(avg_rating) ? "currentColor" : "none"} />
+                  ))}
+                </div>
                 <p className="text-[10px] font-black uppercase opacity-40">Avg Rating</p>
             </div>
           </div>
-          <StatItem icon={<Users className="text-emerald-500" />} label="Total Reviews" value="1,284" />
-          <StatItem icon={<TrendingUp className="text-blue-500" />} label="Growth" value="+12%" />
-          <StatItem icon={<Award className="text-purple-500" />} label="City Rank" value="#1" />
+          <StatItem icon={<Users className="text-emerald-500" />} label="Total Reviews" value={reviews.length.toString()} />
+          <StatItem icon={<TrendingUp className="text-blue-500" />} label="Recent" value={reviews.filter(r => r.rating >= 4).length.toString()} />
+          <StatItem icon={<Award className="text-purple-500" />} label="5-Star Reviews" value={reviews.filter(r => r.rating === 5).length.toString()} />
         </header>
 
         <div className="flex-1 flex gap-8 overflow-hidden">

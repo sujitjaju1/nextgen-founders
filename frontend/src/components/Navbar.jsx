@@ -6,7 +6,7 @@ import {
   LayoutDashboard, ImagePlus, ClipboardList, FlaskConical, MessageSquare,
   LogOut, Activity, Sun, Moon, Scan, Stethoscope,
   ShieldAlert, ChevronDown, Layout, ShoppingCart, Pill,
-  Calendar, FileText, UserCircle // Added new icons
+  Calendar, FileText, UserCircle, Star // Added new icons
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -41,6 +41,7 @@ export default function Navbar({ cartCount = 0 }) {
       ]
     },
     { to: "/appointment", label: "Appointments", icon: Calendar }, // Added Feature
+    { to: "/ratings", label: "Reviews", icon: Star }, // Added Feature
     { to: "/docs", label: "My Docs", icon: FileText },             // Added Feature
     { to: "/pharmacy", label: "Pharmacy", icon: Pill }, 
     { to: "/cart", label: "Cart", icon: ShoppingCart, badge: cartCount }
@@ -158,9 +159,15 @@ export default function Navbar({ cartCount = 0 }) {
                 </button>
               </div>
             ) : (
-              <NavLink to="/login-or-register" className="px-6 py-2.5 rounded-full text-[14px] font-bold text-white transition-all shadow-lg active:scale-95" style={{ backgroundColor: colors.accent }}>
-                Get Started
-              </NavLink>
+              <div className="flex items-center gap-3">
+                <NavLink to="/doctor/login-or-register" className="flex items-center gap-2 px-4 py-2.5 rounded-full text-[14px] font-bold transition-all hover:bg-black/5 border" style={{ color: colors.accent, borderColor: colors.accent }}>
+                  <Stethoscope size={18} />
+                  <span className="hidden sm:inline">Doctor Portal</span>
+                </NavLink>
+                <NavLink to="/login-or-register" className="px-6 py-2.5 rounded-full text-[14px] font-bold text-white transition-all shadow-lg active:scale-95" style={{ backgroundColor: colors.accent }}>
+                  Get Started
+                </NavLink>
+              </div>
             )}
           </div>
         </div>

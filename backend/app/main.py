@@ -11,7 +11,7 @@ from app.report_parser import extract_text, parse_report, compare_reports
 from app.config import settings
 from app.database import init_db, connect_mongo, close_mongo
 from app.services.ml_models import load_models
-from app.routers import auth, predict, chatbot, appointment, translation
+from app.routers import auth, predict, chatbot, appointment, translation, doctor, review, availability
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -69,6 +69,9 @@ app.include_router(predict.router)
 app.include_router(chatbot.router)
 app.include_router(appointment.router)
 app.include_router(translation.router)
+app.include_router(doctor.router)
+app.include_router(review.router)
+app.include_router(availability.router)
 
 
 # ─── Health ──────────────────────────────────────────────────────────────────

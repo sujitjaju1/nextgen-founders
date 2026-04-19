@@ -7,10 +7,13 @@ import {
   Camera, Eye, ImagePlus 
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import api from "../api/axios";
+import toast from "react-hot-toast";
 
 export default function Profile() {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const [show_pic_options, set_show_pic_options] = useState(false);
+  const [loading, setLoading] = useState(false);
   const pic_menu_ref = useRef(null);
   
   const [is_dark, set_is_dark] = useState(() => {
@@ -44,11 +47,41 @@ export default function Profile() {
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
+
     return () => {
       observer.disconnect();
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [colors]);
+
+const normalizeDate = (value) => {
+      if (!value) return "";
+      return value.toString().split('T')[0];
+    };
+
+    useEffect(() => {
+        const loadProfile = async () => {
+            try {
+                const response = await api.get('/profile');
+                const profile = response.data || {};
+                setFormData({
+                  name: profile.name || user?.name || "",
+                  email: profile.email || user?.email || "",
+                  gender: profile.gender || "",
+                  dob: normalizeDate(profile.dob),
+          address: profile.address || "",
+          mobile: profile.mobile || "",
+          bloodGroup: profile.blood_group || "",
+          allergies: profile.allergies || "",
+          emergencyContact: profile.emergency_contact || ""
+        });
+      } catch (err) {
+        console.error('Unable to load profile:', err);
+      }
+    };
+
+    loadProfile();
+  }, [user]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -60,6 +93,44 @@ export default function Profile() {
       }
     } else {
       setFormData({ ...formData, [name]: value });
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    setLoading(true);
+    try {
+      const payload = {
+        name: formData.name,
+        email: formData.email,
+        gender: formData.gender || null,
+        dob: formData.dob || null,
+        address: formData.address || null,
+        mobile: formData.mobile || null,
+        blood_group: formData.bloodGroup || null,
+        allergies: formData.allergies || null,
+        emergency_contact: formData.emergencyContact || null,
+      };
+
+      const response = await api.put('/profile', payload);
+      const profile = response.data;
+      setFormData({
+        name: profile.name || "",
+        email: profile.email || "",
+        gender: profile.gender || "",
+        dob: normalizeDate(profile.dob),
+        address: profile.address || "",
+        mobile: profile.mobile || "",
+        bloodGroup: profile.blood_group || "",
+        allergies: profile.allergies || "",
+        emergencyContact: profile.emergency_contact || ""
+      });
+      updateUser({ name: profile.name, email: profile.email });
+      toast.success('Profile saved successfully');
+    } catch (err) {
+      console.error('Failed to save profile:', err);
+      toast.error(err.response?.data?.detail || 'Could not save profile');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -172,9 +243,14 @@ export default function Profile() {
         </div>
 
         <div className="mt-12 flex justify-center">
-          <button className="flex items-center gap-3 px-14 py-5 rounded-full text-xl font-black text-white transition-all hover:scale-105 active:scale-95 shadow-2xl"
-                  style={{ backgroundColor: colors.accent, boxShadow: `0 15px 30px -10px ${colors.accent}60` }}>
-            <Save size={24} /> Save Profile
+          <button
+            type="button"
+            onClick={handleSaveProfile}
+            disabled={loading}
+            className="flex items-center gap-3 px-14 py-5 rounded-full text-xl font-black text-white transition-all hover:scale-105 active:scale-95 shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{ backgroundColor: colors.accent, boxShadow: `0 15px 30px -10px ${colors.accent}60` }}
+          >
+            <Save size={24} /> {loading ? 'Saving...' : 'Save Profile'}
           </button>
         </div>
 

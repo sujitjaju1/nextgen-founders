@@ -8,12 +8,13 @@ class Doctor(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False, index=True)
+    name = Column(String(100), nullable=False)
     specialization = Column(String(100), nullable=False)  # e.g., "Cardiologist"
     experience_years = Column(Integer, nullable=False)
     fees_per_session = Column(Integer, nullable=False)  # in rupees
     clinic_address = Column(String(255), nullable=False)
-    clinic_latitude = Column(Float, nullable=False)
-    clinic_longitude = Column(Float, nullable=False)
+    clinic_latitude = Column(Float, nullable=True)
+    clinic_longitude = Column(Float, nullable=True)
     bio = Column(Text, nullable=True)
     profile_image_url = Column(String(255), nullable=True)
     average_rating = Column(Float, default=0.0)
